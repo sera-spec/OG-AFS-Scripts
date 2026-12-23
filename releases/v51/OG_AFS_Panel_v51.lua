@@ -2290,7 +2290,7 @@ end
 
 local BROLY = {}
 do
--- ============ DIMENSION 6 BROLY BOSS RECONNAISSANCE ============
+-- ============ DIMENSION 2 BROLY BOSS RECONNAISSANCE ============
 -- Diagnostics only. These routines do not join, move, equip, or attack.
 
 local function brolyIsInterestingModel(model)
@@ -2546,7 +2546,7 @@ end
     BROLY.scanBoss = scanBrolyBoss
     BROLY.scanInteractions = scanBrolyInteractions
     BROLY.samplePlayerHP = sampleBrolyPlayerHP
--- ============ END DIMENSION 6 BROLY BOSS RECONNAISSANCE ============
+-- ============ END DIMENSION 2 BROLY BOSS RECONNAISSANCE ============
 
 end
 
@@ -6713,7 +6713,7 @@ local function buildUI()
     end)
     -- ============ END KURAMA TAB ============
 
-    -- ============ DIMENSION 6 BROLY SCOUT TAB ============
+    -- ============ DIMENSION 2 BROLY SCOUT TAB ============
     local dc = card("Broly", 1, 2, 336, 128)
     label(dc, "Dimension 2 | Broly boss reconnaissance", 12, 7, 310, 20, 11, T.text, true)
     label(dc, "Diagnostics only. No auto-join, teleport, equip, or attack.", 12, 29, 312, 18, 8, T.amber)
@@ -6733,7 +6733,7 @@ local function buildUI()
     label(di, "Boss model path, root part, HP source, join prompt, attack range, and player HP loss.",
         12, 30, 312, 34, 9, T.muted)
     label(di, "Copy the Logs tab after all three scans finish.", 12, 72, 312, 18, 9, T.amber)
-    -- ============ END DIMENSION 6 BROLY SCOUT TAB ============
+    -- ============ END DIMENSION 2 BROLY SCOUT TAB ============
 
     -- ============ OPTIMIZE TAB ============
     local oc = card("Optimize", 1, 2, 336, 154)

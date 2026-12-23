@@ -2714,6 +2714,14 @@ local function testBrolyAerialBurst()
                     addLog("BROLY TEST STOP: player was defeated during the burst")
                     break
                 end
+                if afterHumanoid.MaxHealth > 0 then
+                    local afterPercent = afterHumanoid.Health / afterHumanoid.MaxHealth * 100
+                    if afterPercent <= stopPercent then
+                        addLog(string.format("BROLY TEST STOP: HP %.1f%% reached safety threshold %.1f%% after %s",
+                            afterPercent, stopPercent, skill.name))
+                        break
+                    end
+                end
             end
         end)
 

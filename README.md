@@ -11,7 +11,7 @@ v52 adds a Dimension 2 Broli single-burst test, targeting the exact observed mod
 The Broli test is manual only. It does not auto-join, repeat, or run unattended. Existing v51 reconnaissance plus the earlier Kurama and other systems are preserved.
 
 The loader pins the v52 source to immutable commit SHA:
-`c1446ded4eefde0fc3c2077ca4b06403c1b73cc9`
+`f866d60e249bcd41a2a836172d7c325fb8384a7f`
 
 ## Previous releases
 

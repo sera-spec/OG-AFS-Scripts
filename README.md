@@ -11,7 +11,7 @@ v51 replaces the Dimension 6 Demon reconnaissance page with a Dimension 2 Broly 
 **Broly automation is not implemented yet.** The reconnaissance output is required before adding boss-specific joining, positioning, or combat logic. Existing Kurama and other systems are preserved from v50.
 
 The loader pins the v51 source to an immutable commit SHA:
-`70acb0f761187e6044dd3b3ba0e3ac1a9cc58516`
+`d85d59d626ae370a2b76146a5b8138de17122943`
 
 ## Previous release
 

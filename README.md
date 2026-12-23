@@ -2,19 +2,20 @@
 
 This repository hosts versioned OG AFS client-side scripts.
 
-## Current release: v51
+## Current release: v52
 
-Source: [OG AFS Panel v51](releases/v51/OG_AFS_Panel_v51.lua)
+Source: [OG AFS Panel v52](releases/v52/OG_AFS_Panel_v52.lua)
 
-v51 replaces the Dimension 6 Demon reconnaissance page with a Dimension 2 Broly reconnaissance page. It inspects candidate boss models, health sources, attributes, prompts, interaction objects, and player HP changes.
+v52 adds a Dimension 2 Broli single-burst test, targeting the exact observed model name `Workspace.BossArena.Broli`. It sends one E -> R -> F sequence from elevated positions, records boss HP before and after each key, restores the player's original movement/camera settings, and stops before the next key if player HP falls to the configured safety percentage.
 
-**Broly automation is not implemented yet.** The reconnaissance output is required before adding boss-specific joining, positioning, or combat logic. Existing Kurama and other systems are preserved from v50.
+The Broli test is manual only. It does not auto-join, repeat, or run unattended. Existing v51 reconnaissance plus the earlier Kurama and other systems are preserved.
 
-The loader pins the v51 source to an immutable commit SHA:
-`d85d59d626ae370a2b76146a5b8138de17122943`
+The loader pins the v52 source to immutable commit SHA:
+`c1446ded4eefde0fc3c2077ca4b06403c1b73cc9`
 
-## Previous release
+## Previous releases
 
+- [OG AFS Panel v51](releases/v51/OG_AFS_Panel_v51.lua)
 - [OG AFS Panel v50](releases/v50/OG_AFS_Panel_v50.lua)
 
 ## Execute

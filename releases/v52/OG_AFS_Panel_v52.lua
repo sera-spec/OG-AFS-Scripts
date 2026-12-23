@@ -2576,6 +2576,11 @@ local function testBrolyAerialBurst()
         addLog("BROLY TEST: a burst is already running")
         return
     end
+    local dimensionData = getPlayerData()
+    if not dimensionData or tostring(dimensionData.SpawnDimension) ~= "Dimension 2" then
+        addLog("BROLY TEST BLOCKED: this test only runs in Dimension 2")
+        return
+    end
     S.brolyBusy = true
 
     local ok, err = pcall(function()
@@ -6918,23 +6923,24 @@ local function buildUI()
     local bt = card("Broly", 1, 370, 336, 154)
     label(bt, "Single aerial E / R / F test", 12, 7, 240, 20, 11, T.text, true)
     button(bt, "Run one test burst", 12, 34, 150, 30, BROLY.testBurst, true)
-    label(bt, "Height", 12, 78, 42, 20, 9, T.muted)
-    field(bt, 54, 74, 62, "studs", tostring(S.brolyAerialHeight), function(v)
+    label(bt, "Height", 12, 57, 64, 14, 8, T.muted)
+    field(bt, 12, 72, 66, "studs", tostring(S.brolyAerialHeight), function(v)
         S.brolyAerialHeight = math.max(50, math.min(400, tonumber(v) or 150))
     end)
-    label(bt, "Offset", 126, 78, 42, 20, 9, T.muted)
-    field(bt, 168, 74, 62, "studs", tostring(S.brolyAerialOffset), function(v)
+    label(bt, "Offset", 88, 57, 64, 14, 8, T.muted)
+    field(bt, 88, 72, 66, "studs", tostring(S.brolyAerialOffset), function(v)
         S.brolyAerialOffset = math.max(50, math.min(400, tonumber(v) or 150))
     end)
-    label(bt, "Gap", 240, 78, 24, 20, 9, T.muted)
-    field(bt, 266, 74, 58, "sec", tostring(S.brolyAerialKeyGap), function(v)
+    label(bt, "Key gap", 164, 57, 54, 14, 8, T.muted)
+    field(bt, 164, 72, 54, "sec", tostring(S.brolyAerialKeyGap), function(v)
         S.brolyAerialKeyGap = math.max(0.25, math.min(1.5, tonumber(v) or 0.80))
     end)
-    label(bt, "Safety stop: abort when player HP reaches this percentage.", 12, 112, 312, 16, 8, T.muted)
-    field(bt, 250, 105, 74, "HP %", tostring(S.brolyStopHPPercent), function(v)
+    label(bt, "Stop HP %", 228, 57, 84, 14, 8, T.muted)
+    field(bt, 228, 72, 84, "percent", tostring(S.brolyStopHPPercent), function(v)
         S.brolyStopHPPercent = math.max(10, math.min(90, tonumber(v) or 35))
     end)
-    label(bt, "Manual only. No auto-join, repeat, or unattended farming.", 12, 132, 312, 16, 8, T.amber)
+    label(bt, "Aborts before the next key if player HP reaches the safety threshold.", 12, 108, 312, 18, 8, T.muted)
+    label(bt, "Manual only. No auto-join, repeat, or unattended farming.", 12, 130, 312, 16, 8, T.amber)
     -- ============ END DIMENSION 2 BROLY SCOUT TAB ============
 
     -- ============ OPTIMIZE TAB ============

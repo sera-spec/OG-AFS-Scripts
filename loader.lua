@@ -5,7 +5,7 @@
 
 print("[OG AFS Loader v120 Palm Damage Reset] starting")
 
-local SCRIPT_URL = "https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/3ff37d5d6e01dabf381a98b4e4f5a1ea537c9de7/releases/v120/OG_AFS_Panel_v120.lua"
+local SCRIPT_URL = "https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/2f3a747a968bf7a80d6896f46d30e4e4cf89ff81/releases/v120/OG_AFS_Panel_v120.lua"
 
 local ok, source = pcall(function()
     return game:HttpGet(SCRIPT_URL)

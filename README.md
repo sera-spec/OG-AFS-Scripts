@@ -55,7 +55,7 @@ The pinned loader uses immutable source commit:
 
 4f6da6e49568c001368a72c39f385de11cf5dec0
 
-The default `loader.lua` also points to v87. Use `loader_v86.lua` to avoid stale executor caches.
+The default `loader.lua` also points to v87. Use `loader_v87.lua` to avoid stale executor caches.
 
 ## Previous releases
 

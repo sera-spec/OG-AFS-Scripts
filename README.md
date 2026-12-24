@@ -28,7 +28,7 @@ All v73 damage-time Ball/HitPart geometry snapshots, compact damage-centered rep
 Use this loader command in the executor:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v74.lua"))()
 ```
 
 The loader pins the script to immutable source commit:

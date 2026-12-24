@@ -2,11 +2,11 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v92
+## Current release: v93
 
-Source: [OG AFS Panel v92](releases/v92/OG_AFS_Panel_v92.lua)
+Source: [OG AFS Panel v93](releases/v93/OG_AFS_Panel_v93.lua)
 
-v92 addresses the two failures shown in v91's runtime logs. Arena membership now recognizes both PlayerSpawn and the BossSpawn combat area, so moving to the boss does not trigger another join. The controller waits for a live Broli after a confirmed join instead of rejoining after an arbitrary eight-second timeout. A new join is requested only after a boss defeat/disappearance. Lift preflight now runs before any horizontal movement, and supports the observed 325.3-stud rise up to a 400-stud limit. If the lift cannot be verified, the controller suspends before E/R/F casting. It also waits rather than rejoining when the HumanoidRootPart is anchored.
+v93 fixes the repeated jump cycle and the false apex detection seen in v92. The default target is reduced from 250 to 60 studs above BossSpawn because the 250-stud request repeatedly produced an abrupt downward velocity reversal before reaching its target. The lift now captures the requested height while ascending, rather than treating any negative vertical velocity as an apex. It counteracts vertical velocity only after the target is reached within tolerance, then sets the gravity-compensation hold. If the lift reverses, exceeds the safe capture velocity, drifts, or fails to reach the target, the controller disarms after that single attempt. It will not repeatedly teleport or relaunch.
 
 ### Broly unified auto farm
 
@@ -48,14 +48,14 @@ V87 should pass the previous v86 failure point and log `BROLY AUTO CONTROLLER FI
 Use the version-specific pinned loader:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v92.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v93.lua"))()
 ```
 
 The pinned loader uses immutable source commit:
 
-b7b1beeba0e128b9ac31f99ec862ea906f294e27
+f87ddf8af36ecfa95556bf9de9ffc27a10854189
 
-The default `loader.lua` also points to v92. Use `loader_v92.lua` to avoid stale executor caches.
+The default `loader.lua` also points to v93. Use `loader_v92.lua` to avoid stale executor caches.
 
 ## Previous releases
 

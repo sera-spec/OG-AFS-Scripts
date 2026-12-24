@@ -64,7 +64,7 @@ local S={
     brolyDamageMonitor=nil,brolyDamageGeneration=0,
     brolyFarmMode="DAMAGE_RESET",brolyRunFarmMode="DAMAGE_RESET",
     brolyFarmModeStatusLabel=nil,brolyDamageResetModeButton=nil,
-    brolyNormalModeButton=nil,brolyIdleTestRestore=nil,
+    brolyNormalModeButton=nil,
     brolyCombatFreeze=nil,brolyCombatFreezeGeneration=0,
     brolyCombatFreezeWaitBoss=nil,brolyCombatFreezeWaitLogAt=0,
     brolyCombatFreezeGroundBoss=nil,brolyCombatFreezeGroundLastAt=0,
@@ -1121,7 +1121,7 @@ end
 local BROLY = {}
 
 do
--- ============ DIMENSION 2 BROLY BOSS RECONNAISSANCE ============
+-- ============ BROLY AUTO FARM CONTROLLER ============
 -- Diagnostics only. These routines do not join, move, equip, or attack.
 
 local function findBroliBoss()
@@ -1457,7 +1457,7 @@ local function runBrolyJoinAttemptBody()
     end
 
     -- Use the exact native join object confirmed by the user's live scan.
-    -- This controller is inside a nested reconnaissance scope; the generic
+    -- This controller is inside the Broly controller scope; the generic
     -- scanner is declared outside that scope and is not a visible local here.
     local arena=Workspace:FindFirstChild("BossArena")
     local clickBox=arena and arena:FindFirstChild("ClickBox")
@@ -3323,7 +3323,7 @@ end
     BROLY.startLoop = function() setBrolyAutoEnabled(true) end
     BROLY.stopLoop = function() setBrolyAutoEnabled(false) end
     BROLY.samplePlayerHP = sampleBrolyPlayerHP
--- ============ END DIMENSION 2 BROLY BOSS RECONNAISSANCE ============
+-- ============ END BROLY AUTO FARM CONTROLLER ============
 
 end
 
@@ -4719,7 +4719,7 @@ local function shutdown()
         local ok,env=pcall(getgenv)
         if ok and env then env.OGAFS_Stop=nil end
     end
-    print("[OGAFS Lite] closed")
+    print("[OGAFS Focused] closed")
 end
 if type(getgenv)=="function" then
     local ok,env=pcall(getgenv)
@@ -4798,7 +4798,7 @@ end
 local function buildUI()
     local W,H=440,380
     local playerGui=LP:WaitForChild("PlayerGui",10)
-    if not playerGui then error("PlayerGui unavailable; cannot build OG AFS Lite panel") end
+    if not playerGui then error("PlayerGui unavailable; cannot build OG AFS Focused panel") end
     for _,child in ipairs(playerGui:GetChildren()) do
         if child:IsA("ScreenGui") and (
             child.Name:match("^OGAFS_PanelV%d+$") or child.Name:match("^OGAFS_FocusedPanelV%d+$") or child.Name:match("^OGAFS_LitePanelV%d+$")

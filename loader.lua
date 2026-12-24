@@ -1,7 +1,7 @@
 -- OG AFS pinned loader v73
 -- Loads the exact v73 source revision recorded below.
 
-local SCRIPT_URL = "https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/ca086f1820fd66e2f014ddb81f070138c9a54fe9/releases/v73/OG_AFS_Panel_v73.lua"
+local SCRIPT_URL = "https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/b189a897e3bc4e496d17a2e28718212b7eadf54f/releases/v73/OG_AFS_Panel_v73.lua"
 
 local ok, source = pcall(function()
     return game:HttpGet(SCRIPT_URL)

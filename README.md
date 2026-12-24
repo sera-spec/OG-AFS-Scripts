@@ -2,11 +2,11 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v87
+## Current release: v88
 
-Source: [OG AFS Panel v87](releases/v87/OG_AFS_Panel_v87.lua)
+Source: [OG AFS Panel v88](releases/v88/OG_AFS_Panel_v88.lua)
 
-v87 fixes the Lua lexical-scope bug identified in v86. The PlayerSpawn lookup, PlayerSpawn proximity check, and world-boss join-wait helper are forward-declared before earlier controller/join functions reference them, then assigned later. This prevents those calls from resolving as nil globals. The v86 startup tracing and protected worker diagnostics are retained.
+v88 fixes the remaining Broly helper initialization failure. The PlayerSpawn lookup, PlayerSpawn proximity check, and world-boss join-wait helper are now fully defined immediately after the controller-scope declarations, before any controller or join function can call them. This avoids relying on assignments that may execute in a different lexical block and leave the controller's local upvalue nil. The v86 startup tracing and protected worker diagnostics are retained.
 
 ### Broly unified auto farm
 
@@ -31,15 +31,15 @@ v87 fixes the Lua lexical-scope bug identified in v86. The PlayerSpawn lookup, P
 
 ### First test procedure
 
-1. Stop older OG AFS executions and run the v87 loader.
-2. Confirm the panel header and startup log say **v87**.
+1. Stop older OG AFS executions and run the v88 loader.
+2. Confirm the panel header and startup log say **v88**.
 3. Enter Dimension 2. Enable **Broly Unified Auto Farm** in the Kurama tab.
 4. Watch the Logs for `BROLY JOIN APPROACH`, `BROLY JOIN CONFIRMED`, `BROLY AUTO FARM LIFT START`, `LIFT APEX`, `HOLD START`, and `CAST`.
 5. Have the second account verify that your avatar reaches the target above `BossSpawn`, stays upright, and remains near the target while E -> R -> F repeats.
 6. After a defeat, check for `BROLY AUTO FARM HIT`, `boss HP reached zero`, and another `BROLY JOIN` sequence.
 7. Use **Stop Auto Farm** or switch off the Kurama-tab toggle to stop the controller.
 
-### v87 verification
+### v88 verification
 
 V87 should pass the previous v86 failure point and log `BROLY AUTO CONTROLLER FIRST TICK RESULT` with the player's `PlayerSpawn` distance and live-Broli status. If outside the arena, it should proceed to `BROLY JOIN ATTEMPT ENTERED` and `BROLY JOIN APPROACH`. A `TICK ERROR`, `FATAL ERROR`, or `SCHEDULE ERROR` line still identifies any later failing stage.
 
@@ -48,14 +48,14 @@ V87 should pass the previous v86 failure point and log `BROLY AUTO CONTROLLER FI
 Use the version-specific pinned loader:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v87.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v88.lua"))()
 ```
 
 The pinned loader uses immutable source commit:
 
 4f6da6e49568c001368a72c39f385de11cf5dec0
 
-The default `loader.lua` also points to v87. Use `loader_v87.lua` to avoid stale executor caches.
+The default `loader.lua` also points to v88. Use `loader_v88.lua` to avoid stale executor caches.
 
 ## Previous releases
 

@@ -5729,6 +5729,7 @@ local function startBrolyLoop()
         addLog("BROLY AUTO FARM PREFLIGHT BLOCKED: "..reason.." | no movement was requested")
         return false
     end
+    addLog(string.format("BROLY AUTO FARM PREFLIGHT OK: plannedRise=%.1f | supportedRange=-5..400 | no movement requested yet",plannedRise))
     local horizontalTarget=Vector3.new(center.X,current.Y,center.Z)
     local upright=CFrame.lookAt(horizontalTarget,horizontalTarget+Vector3.new(0,0,-1),Vector3.new(0,1,0))
     local originalCFrame=root.CFrame

@@ -1,7 +1,7 @@
 -- OG AFS Panel V120 Safe-Distance
 -- Focused build: Kurama, Broly, Fruits, and Logs only.
 -- Retains the active combat controllers, fruit collector, and useful HP/session logging.
--- Keeps the player outside Broly's close attack radius, uses an unanchored physics hold, and reserves Palm X for Normal mode.
+-- Keeps overhead farming at safe distance while allowing cooldown Palm X in both Broly modes.
 
 
 

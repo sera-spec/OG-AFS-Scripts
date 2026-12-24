@@ -2,35 +2,34 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v108 lifecycle, reset recovery, and performance fixes
+## Current release: v109 selectable Broly farming modes
 
-Source: [OG AFS Panel v108](releases/v108/OG_AFS_Panel_v108.lua)
+Source: [OG AFS Panel v109](releases/v109/OG_AFS_Panel_v109.lua)
 
-Previous release: [OG AFS Panel v107](releases/v107/OG_AFS_Panel_v107.lua)
+Previous release: [OG AFS Panel v108](releases/v108/OG_AFS_Panel_v108.lua)
 
-Version loader: [loader_v108.lua](loader_v108.lua)
+Version loader: [loader_v109.lua](loader_v109.lua)
 
-V108 adds cancellation checks around Broly positioning and lift waits, resets the previous boss-HP baseline before each run, routes initial-settle and hold-only failures through the worker failure handler, and adds a 20-second timeout for a still-living character in the existing death-reset controller branch. The timeout clears the damage counter and resumes the existing round/rejoin flow. The controller's living-character and respawn checks remain ahead of that branch.
+V109 adds two selectable Broly farming modes on the Broly tab. **200 Damage + Reset** preserves the existing 200-damage threshold, Palm Rotation X, and intentional approach for the death reset. **Normal | No Palm X** runs E/R/F only, does not apply the 200-damage reset threshold, and does not intentionally approach Broli to die. Both modes retain automatic rejoin after a boss defeat. Normal mode also retains the existing natural-death respawn/rejoin handling if the player is defeated by game damage.
 
-It also protects the Dimension Travel worker with `pcall` and an unconditional busy-state reset, blocks Dimension Travel while Broly or Kurama auto-join is armed, skips unnecessary stat fallbacks when all six values are already present, limits the log window to 21 lines, and avoids rebuilding ESP while disabled. The 35-stud lift drift threshold is unchanged; only its diagnostic message now reports 35.
+Select the mode before enabling Auto Farm. The mode buttons are locked while the controller is armed, so stop Auto Farm before changing modes. The default remains **200 Damage + Reset** to preserve V108 behavior.
 
-Auto rejoin remains enabled. Optional Broly probe cleanup was deliberately not included.
+### V109 procedure
 
-### V108 procedure
+1. Stop older OG AFS executions.
+2. Run the pinned V109 loader below.
+3. On the Broly tab, select **Normal | No Palm X** for E/R/F-only farming, or **200 Damage + Reset** for the previous behavior.
+4. Start Auto Farm and check the log for BROLY V109 MODE and BROLY V109 INPUTS.
 
-1. Stop all previous OG AFS executions.
-2. Run the pinned V108 loader below.
-3. Confirm the panel and console identify **v108**.
-4. Check for `BROLY V108` startup and launch diagnostics.
-5. Confirm the automatic rejoin path in-game after a round ends. The source read-back does not substitute for runtime testing.
+Normal mode does not guarantee survival from server-side boss attacks. It only removes the script's intentional 200-damage approach and Palm X cast.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/3ebfe9f92f10b8915d237f92a3658be0c0045503/loader_v108.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/ebf483a0ba7d052bd2f20b1a41e706386eb75aa7/loader_v109.lua"))()
 ```
 
-### Pinned V108 loader
+### Pinned V109 loader
 
-[loader_v108.lua](loader_v108.lua)
+[loader_v109.lua](loader_v109.lua)
 
 ## v90 verification
 
@@ -38,10 +37,12 @@ V87 should pass the previous v86 failure point and log `BROLY AUTO CONTROLLER FI
 
 ## Execute
 
-Use the pinned version loader above to avoid stale executor caches. The default `loader.lua` also points to the same immutable V108 source commit.
+Use the pinned version loader above to avoid stale executor caches. The default `loader.lua` also points to V109.
 
 
 ## Previous releases
+- [OG AFS Panel v109](releases/v109/OG_AFS_Panel_v109.lua)
+- [OG AFS Panel v108](releases/v108/OG_AFS_Panel_v108.lua)
 - [OG AFS Panel v108](releases/v108/OG_AFS_Panel_v108.lua)
 - [OG AFS Panel v107](releases/v107/OG_AFS_Panel_v107.lua)
 

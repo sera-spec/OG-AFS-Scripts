@@ -2,53 +2,48 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v100 auto-rejoining overhead E/R/F farm
+## Current release: v101 200-damage Palm Rotation death-reset farm
 
-Source: [OG AFS Panel v100](releases/v100/OG_AFS_Panel_v100.lua)
+Source: [OG AFS Panel v101](releases/v101/OG_AFS_Panel_v101.lua)
 
-Previous V97 original upload retained: [OG AFS Panel v97](releases/OG_AFS_Panel_v97.lua)
+Previous release: [OG AFS Panel v100](releases/v100/OG_AFS_Panel_v100.lua)
 
-Version loader: [loader_v100.lua](loader_v100.lua)
+Version loader: [loader_v101.lua](loader_v101.lua)
 
-V100 is the continuous overhead E/R/F build. It preserves the V99 lift to **60 studs above BossSpawn**, then anchors the avatar facing straight down and reasserts the overhead position between skill inputs. It continuously cycles E -> R -> F.
+V101 builds on V100's overhead positioning and automatic rejoin. It equips slot 5, casts Palm Rotation with X on a cooldown, and continues the E -> R -> F rotation. It accumulates observed Broli HP loss until at least **200 damage** is confirmed.
 
-There is **no HP-percentage stop**. Damage monitoring remains active from before centering and lift, but the loop stops only on player death, boss completion, manual Stop, or existing character, dimension, boss, and position validation failures.
+When the threshold is reached, the worker stops the overhead hold, moves the unanchored character beside the live boss, and waits for Broli to defeat the character. After the server produces a new living character, the controller rejoins and starts a fresh overhead positioning sequence. The new character's CFrame is set again, so the downward-facing orientation is not assumed to persist across respawns.
 
-Automatic rejoin is enabled. After player death, the controller waits for a new living character and rejoins Dimension 2's boss arena. After Broli is defeated, it requests the next round. Failed next-round join attempts retain their pending state and retry with a three-second cooldown. Automatic rejoin depends on the game's native ClickBox prompt and arena flow.
-
-Anchoring and CFrame updates are client-side operations. This does not guarantee server-side positioning, damage immunity, or that the game will accept every skill while anchored. The HP monitor records damage; removing the percentage cutoff means the character can die before the controller can recover.
+The death-reset step is best-effort. It depends on the client-side position change being accepted by the server and Broli actually dealing lethal damage. If the game rejects the move or the boss does not attack, the controller waits rather than silently starting another damage cycle.
 
 ### Broly unified auto farm
 
 - Start it from **Kurama tab > Broly Unified Auto Farm**, or from **Broly tab > Start Auto Farm**.
 - Requires the player to be in Dimension 2. It does not automatically switch dimensions.
-- Prefers the observed `Workspace.BossArena.ClickBox.Prompt` native join prompt. It approaches the ClickBox, sends the normal E interaction, then uses `fireproximityprompt` only as a fallback when available.
-- Confirms joining only after the player is within the verified `Workspace.BossArena.PlayerSpawn` proximity range. It does not equip slot 5.
-- Reads the arena center dynamically from `Workspace.BossArena.BossSpawn`. The target height is 60 studs above that part's Y coordinate.
-- Uses the verified mass-scaled `ApplyImpulse` lift with a 1-stud capture window. After capture, V99 anchors the avatar at BossSpawn+60 and faces directly down. It reasserts the fixed overhead CFrame between inputs and records root/character Anchored changes.
-- V100 sets `brolySkillsEnabled = true` and continuously repeats E -> R -> F at the existing 0.45-second inter-key gap. No X/Palm or slot-equip input is sent.
-- Reads Broli's displayed HP after each cast. V100 automatically rejoins after boss defeat or player respawn.
-- If a farm worker aborts for any reason other than a confirmed boss defeat/disappearance, the controller disarms. Restart it manually after checking the failure; it does not relaunch or rejoin automatically.
-- Temporary force/orientation objects are destroyed on stop, failure, defeat, or character replacement.
-- Kurama Unified Auto Boss Farm and Broly Unified Auto Farm are mutually exclusive.
+- Uses the native `Workspace.BossArena.ClickBox.Prompt` join flow and confirms arena proximity through `Workspace.BossArena.PlayerSpawn`.
+- Reads the arena center dynamically from `Workspace.BossArena.BossSpawn`, lifts to 60 studs above it, and holds the avatar facing straight down.
+- Equips slot 5 and sends Palm Rotation X on a 12-second cooldown, alongside the existing E -> R -> F rotation.
+- Accumulates decreases in the displayed Broli HP value. The target is 200 total observed damage per life, not 200 damage per individual skill.
+- At the target, it teleports beside Broli and waits for a server-recognized player defeat. It then waits for a new character, rejoins, and repeats.
+- If Broli dies before the 200-damage target, the existing next-round rejoin flow remains active.
+- Manual Stop remains available. Anchoring and CFrame changes are client-side and do not guarantee server acceptance, damage, or immunity.
 
-### Important constraints
+### V101 procedure
 
-- The automatic controller does not change dimensions. Enter Dimension 2 before enabling it.
-- If the arena's `BossSpawn` horizontal move is rejected, the controller suspends. It also suspends after a post-start farm worker failure instead of relaunching.
-- `ApplyImpulse`, `VectorForce`, and executor key input are client-side operations. The second account must verify that the lift and attacks replicate. A local log alone does not prove the server accepted the movement or damage.
-- The script does not guarantee damage immunity or that every E/R/F cast will damage Broli. The logs report confirmed HP changes when the displayed HP source is readable.
+1. Stop all previous OG AFS executions.
+2. Run the pinned V101 loader below and confirm the panel header/startup log says **v101**.
+3. Enter Dimension 2 with sufficient health, then enable **Broly Unified Auto Farm**.
+4. Check for `BROLY V101 EQUIP`, `BROLY V101 PALM ROTATION`, `BROLY V101 DAMAGE SAMPLE`, and `BROLY V101 DEATH RESET` logs.
+5. Confirm the server kills the character after the threshold, then check for `BROLY AUTO CONTROLLER: respawn ready`, a new native join confirmation, and a fresh overhead hold.
+6. If the character stays alive beside Broli, the server did not complete the reset. Stop the controller and inspect the logs rather than letting it run indefinitely.
 
-### V100 auto-rejoin overhead E/R/F procedure
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/55f3452184fae59f5eeb890d87fdaf9bca510afc/loader_v101.lua"))()
+```
 
-1. Stop all previous OG AFS executions before running V100.
-2. Run the pinned V100 loader below and confirm the panel header/startup log say **v100**.
-3. Enter Dimension 2 with health near full, then start **Broly Unified Auto Farm** from the Kurama tab or **Start Auto Farm** from the Broly tab.
-4. Do not touch movement controls. Keep other character-moving scripts disabled.
-5. V99 lifts to BossSpawn+60, anchors the avatar facing straight down, then continuously cycles E -> R -> F.
-6. Save logs containing `BROLY V100 HP MONITOR`, `BROLY AUTO FARM HIT/NO DAMAGE`, `BROLY ROOT ANCHORED CHANGE`, `BROLY PLAYER DAMAGE EVENT`, `BROLY AUTO CONTROLLER: respawn ready`, and `BROLY AUTO CONTROLLER: next-round join confirmed`.
-7. The script no longer stops at an HP percentage. It stops if you die, the boss is defeated, a position/character/dimension safety check fails, or you press Stop.
-8. After death or boss defeat, let the controller rejoin. Stopping manually restores the original Anchored state and zeros assembly velocities.
+### Pinned V101 loader
+
+[loader_v101.lua](loader_v101.lua)
 
 ### v90 verification
 

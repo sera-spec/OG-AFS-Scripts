@@ -21,7 +21,6 @@ Send the full copied report back for analysis.
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local LocalPlayer = Players.LocalPlayer
 local GUI_NAME = "OGAFS_DemonRecon_v1"
@@ -438,41 +437,60 @@ end
 
 local function inspectRemotes()
     pushLine(string.rep("=", 66))
-    pushLine("REPLICATED STORAGE REMOTE INVENTORY (READ-ONLY; NOTHING FIRED)")
+    pushLine("REPLICATED REMOTE / BINDABLE INVENTORY (READ-ONLY; NOTHING FIRED)")
 
+    local roots = {
+        {name = "ReplicatedStorage", instance = ReplicatedStorage},
+        {name = "Workspace", instance = Workspace},
+    }
     local total = 0
     local shown = 0
-    local keywords = {"demon", "boss", "arena", "join", "palm", "skill", "dimension", "world"}
+    local cap = 240
+    local keywords = {"demon", "boss", "arena", "join", "palm", "skill", "dimension", "world", "attack", "damage"}
 
-    for _, item in ipairs(ReplicatedStorage:GetDescendants()) do
-        if item:IsA("RemoteEvent") or item:IsA("RemoteFunction") then
-            total = total + 1
-            local lowerName = string.lower(item.Name)
-            local relevant = false
+    for _, rootInfo in ipairs(roots) do
+        for _, item in ipairs(rootInfo.instance:GetDescendants()) do
+            local className = item.ClassName
+            local isRemote = item:IsA("RemoteEvent") or item:IsA("RemoteFunction")
+            local isBindable = item:IsA("BindableEvent") or item:IsA("BindableFunction")
 
-            for _, keyword in ipairs(keywords) do
-                if string.find(lowerName, keyword, 1, true) then
-                    relevant = true
-                    break
+            if isRemote or isBindable then
+                total = total + 1
+                if shown < cap then
+                    shown = shown + 1
+                    local lowerName = string.lower(item.Name)
+                    local matched = false
+
+                    for _, keyword in ipairs(keywords) do
+                        if string.find(lowerName, keyword, 1, true) then
+                            matched = true
+                            break
+                        end
+                    end
+
+                    pushLine(string.format(
+                        "%s %d: root=%s path=%s | class=%s | keywordMatch=%s",
+                        isRemote and "REMOTE" or "BINDABLE",
+                        shown,
+                        rootInfo.name,
+                        safeFullName(item),
+                        className,
+                        tostring(matched)
+                    ))
                 end
-            end
-
-            if relevant and shown < 160 then
-                shown = shown + 1
-                pushLine(string.format("MATCHED REMOTE %d: %s | class=%s", shown, safeFullName(item), item.ClassName))
             end
         end
     end
 
-    pushLine(string.format("REMOTE TOTAL IN REPLICATED STORAGE: %d | matched names shown: %d", total, shown))
+    pushLine(string.format("REMOTE/BINDABLE TOTAL: %d | entries shown=%d", total, shown))
     if total > shown then
-        pushLine("REMOTE NOTE: generic-named remotes are counted but not individually listed unless their names match the search terms.")
+        pushLine("REMOTE INVENTORY: output capped at " .. tostring(cap) .. " entries")
     end
 end
 
 local function inspectWorldNames()
     pushLine(string.rep("=", 66))
-    pushLine("WORLD OBJECT NAME SEARCH")
+    pushLine("WORLD OBJECT NAME / ARENA GEOMETRY SEARCH")
 
     local keywords = {
         "demon", "arena", "boss", "spawn", "join", "clickbox",
@@ -482,6 +500,7 @@ local function inspectWorldNames()
     local totalMatches = 0
     local shown = 0
     local matchedRoots = {}
+    local partMatchesShown = 0
 
     for _, item in ipairs(Workspace:GetDescendants()) do
         local lowerName = string.lower(item.Name)
@@ -501,6 +520,20 @@ local function inspectWorldNames()
                 pushLine(string.format("WORLD MATCH %d: %s | class=%s", shown, safeFullName(item), item.ClassName))
             end
 
+            if item:IsA("BasePart") and partMatchesShown < 80 then
+                partMatchesShown = partMatchesShown + 1
+                pushLine(string.format(
+                    "NAMED WORLD PART %d: %s | pos=%s size=%s anchored=%s collide=%s transparency=%s",
+                    partMatchesShown,
+                    safeFullName(item),
+                    safePosition(item),
+                    safeVector(item.Size),
+                    tostring(item.Anchored),
+                    tostring(item.CanCollide),
+                    safeNumber(item.Transparency, 2)
+                ))
+            end
+
             if item:IsA("Folder") or item:IsA("Model") then
                 if string.find(lowerName, "arena", 1, true)
                     or string.find(lowerName, "demon", 1, true)
@@ -511,9 +544,9 @@ local function inspectWorldNames()
         end
     end
 
-    pushLine(string.format("WORLD NAME MATCHES: %d | shown=%d", totalMatches, shown))
+    pushLine(string.format("WORLD NAME MATCHES: %d | shown=%d | named parts detailed=%d", totalMatches, shown, partMatchesShown))
     if totalMatches > shown then
-        pushLine("WORLD SEARCH: output capped at 180 matches")
+        pushLine("WORLD SEARCH: output capped at 180 name matches")
     end
 
     local rootCount = 0
@@ -527,7 +560,50 @@ local function inspectWorldNames()
                     break
                 end
             end
-            pushLine("CONTAINER CHILDREN: " .. safeFullName(root) .. " => " .. table.concat(childNames, " | "))
+
+            local descendants = safeCall(function()
+                return root:GetDescendants()
+            end, {})
+            local partCount = 0
+            local anchoredCount = 0
+            local collidableCount = 0
+            local sampleCount = 0
+
+            pushLine("CONTAINER: " .. safeFullName(root) .. " | class=" .. root.ClassName)
+            pushLine("CONTAINER DIRECT CHILDREN: " .. table.concat(childNames, " | "))
+            for _, item in ipairs(descendants) do
+                if item:IsA("BasePart") then
+                    partCount = partCount + 1
+                    if item.Anchored then anchoredCount = anchoredCount + 1 end
+                    if item.CanCollide then collidableCount = collidableCount + 1 end
+
+                    if sampleCount < 12 then
+                        sampleCount = sampleCount + 1
+                        pushLine(string.format(
+                            "CONTAINER PART %d: %s | pos=%s size=%s anchored=%s collide=%s",
+                            sampleCount,
+                            safeFullName(item),
+                            safePosition(item),
+                            safeVector(item.Size),
+                            tostring(item.Anchored),
+                            tostring(item.CanCollide)
+                        ))
+                    end
+                end
+            end
+            pushLine(string.format(
+                "CONTAINER GEOMETRY: descendants=%d parts=%d anchoredParts=%d collidableParts=%d",
+                #descendants, partCount, anchoredCount, collidableCount
+            ))
+
+            if root:IsA("Model") then
+                local boxOK, boxCFrame, boxSize = pcall(function()
+                    return root:GetBoundingBox()
+                end)
+                if boxOK and boxCFrame and boxSize then
+                    pushLine("CONTAINER BOUNDING BOX: center=" .. safeVector(boxCFrame.Position) .. " size=" .. safeVector(boxSize))
+                end
+            end
         end
     end
 end
@@ -594,7 +670,7 @@ local function scanWorld()
         candidates = found
 
         pushLine(string.rep("=", 66))
-        pushLine(string.format("WORKSPACE INVENTORY: descendants=%d | Demon Humanoid candidates=%d", workspaceCount, #found))
+        pushLine(string.format("WORKSPACE INVENTORY: descendants=%d | Demon/BossArena Humanoid candidates=%d", workspaceCount, #found))
 
         if #found == 0 then
             pushLine("DEMON CANDIDATES: none found by name/path. The boss may be unloaded, named differently, or outside Workspace.")
@@ -898,7 +974,7 @@ pushLine("Press FULL SCAN first. Then use WATCH 30S while the Demon is present."
 createGui()
 
 if not gui then
-    pushLine("The GUI could not be created. Use executor output; the scan functions are still available only if GUI creation is supported.")
+    pushLine("GUI unavailable. You can still run _G.OGAFS_DEMON_RECON_V1.Scan() manually from the executor.")
 end
 
 _G.OGAFS_DEMON_RECON_V1 = {

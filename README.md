@@ -43,7 +43,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scri
 
 The loader pins the script to immutable source commit:
 
-`a8130e3c7b8ca393d8d111aa3dbfc56736e976b8`
+`6a1e470f962e30c04b775d5b09e5ecafb169d137`
 
 ## Previous releases
 

@@ -2,37 +2,35 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v105 outer-side stabilized Broli lift
+## Current release: v106 outer-side launch offset correction
 
-Source: [OG AFS Panel v105](releases/v105/OG_AFS_Panel_v105.lua)
+Source: [OG AFS Panel v106](releases/v106/OG_AFS_Panel_v106.lua)
 
-Previous release: [OG AFS Panel v104](releases/v104/OG_AFS_Panel_v104.lua)
+Previous release: [OG AFS Panel v105](releases/v105/OG_AFS_Panel_v105.lua)
 
-Version loader: [loader_v105.lua](loader_v105.lua)
+Version loader: [loader_v106.lua](loader_v106.lua)
 
-V105 corrects the V104 launch-position direction. V104 calculated the horizontal direction as BossSpawn minus Broli, placing the launch point between Broli and the arena center. In the supplied log, this resulted in only 5.3 studs of offset from BossSpawn and a high horizontal velocity of 148 studs/s before the upward impulse.
+V106 fixes the latest preflight rejection. The log reported a valid outer-side launch point 61.7 studs from BossSpawn, but the previous maximum was 60 studs. The controller therefore stopped before moving, lifting, or starting E/R/F.
 
-V105 points from BossSpawn outward through Broli, placing the launch position on the outer side of the boss. It uses a 30-stud minimum clearance, permits up to 60 studs of launch offset from BossSpawn, and checks that the selected point is retained.
+V106 raises the maximum outer-side launch offset to 90 studs and uses the same named limit in both preflight and post-teleport position verification. The collision clearance, outward launch direction, horizontal-velocity stabilization, ascent damping, and bounded retries remain unchanged. The lift-drift limit is not raised.
 
-Before the vertical impulse, V105 repeatedly cancels horizontal velocity until it observes a stable low-speed window. During ascent, it also removes renewed horizontal velocity while preserving vertical velocity. The drift guard is measured from the stabilized launch position.
+Palm Rotation X melee approach, camera tracking, 200-damage-per-life tracking, death-reset attempt, respawn detection, and automatic rejoin are retained.
 
-V105 also adds up to three retries for recognized transient lift-positioning failures. The controller still suspends for non-positioning failures or after the retry limit is exhausted. Palm Rotation X melee approach, live-boss camera aim, the 200-damage threshold, death-reset attempt, respawn detection, and automatic rejoin are retained.
+### V106 procedure
 
-### V105 procedure
-
-1. Stop every previous OG AFS execution.
-2. Run the pinned V105 loader below.
-3. Confirm the panel and console identify **v105**.
-4. Check for `BROLY V105 OUTER-SIDE LAUNCH`, `BROLY V105 SAFE LAUNCH POSITION CONFIRMED`, and `BROLY V105 LIFT STABILIZATION`.
-5. Confirm the final overhead capture occurs before evaluating E/R/F and Palm Rotation.
+1. Stop all previous OG AFS executions.
+2. Run the pinned V106 loader below.
+3. Confirm the panel and console identify **v106**.
+4. Confirm the preflight accepts the 61.7-stud launch point and logs `allowedOffset=90.0`.
+5. Look for `BROLY V106 SAFE LAUNCH POSITION CONFIRMED`, `BROLY V106 LIFT STABILIZATION`, and `BROLY AUTO FARM LIFT TARGET CAPTURE`.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/78bc32a0180bd5d1ce820d22dca996e15fa82822/loader_v105.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/733276c0f896289ff5ce25322ff9be8fd278caf7/loader_v106.lua"))()
 ```
 
-### Pinned V105 loader
+### Pinned V106 loader
 
-[loader_v105.lua](loader_v105.lua)
+[loader_v106.lua](loader_v106.lua)
 
 ## v90 verification
 

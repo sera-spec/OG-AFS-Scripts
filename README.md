@@ -37,11 +37,13 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scri
 
 The loader pins the script to immutable source commit:
 
-`ca086f1820fd66e2f014ddb81f070138c9a54fe9`
+`b189a897e3bc4e496d17a2e28718212b7eadf54f`
 
 ## Previous releases
 
-- [OG AFS Panel v71](releases/v71/OG_AFS_Panel_v71.lua)\n- [OG AFS Panel v70](releases/v70/OG_AFS_Panel_v70.lua)
+- [OG AFS Panel v72](releases/v72/OG_AFS_Panel_v72.lua)
+- [OG AFS Panel v71](releases/v71/OG_AFS_Panel_v71.lua)
+- [OG AFS Panel v70](releases/v70/OG_AFS_Panel_v70.lua)
 - [OG AFS Panel v69](releases/v69/OG_AFS_Panel_v69.lua)
 - [OG AFS Panel v68](releases/v68/OG_AFS_Panel_v68.lua)
 - [OG AFS Panel v67](releases/v67/OG_AFS_Panel_v67.lua)

@@ -31,7 +31,7 @@ v66 narrows the Broli AoE diagnostic trace to the exact `Workspace.MouseIgnore.H
 
 The trace is observational only. It does not invoke remotes, modify hitboxes, suppress attacks, or provide invulnerability.
 
-The key unanswered question is whether the observed HitPart physically contacts the character or is only a visual/positional effect. A logged `Touched` event would support contact, but absence of that event would not by itself prove that the part is unrelated to damage.
+The key unanswered question is whether `MouseIgnore.Ball` contact events consistently coincide with HP loss, and whether the separate `HitPart` contacts are part of the same attack or a different attack. A client-side `Touched` event supports physical contact on that client, but does not by itself prove that contact caused server-side damage.
 
 ## Execute
 

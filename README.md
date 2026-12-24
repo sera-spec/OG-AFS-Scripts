@@ -4,7 +4,7 @@ Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**
 
 ## Current release: v91
 
-Source: [OG AFS Panel v91](releases/v90/OG_AFS_Panel_v90.lua)
+Source: [OG AFS Panel v91](releases/v91/OG_AFS_Panel_v91.lua)
 
 v91 removes the Broly controller's call to getWorldBossJoinTargets(), which was declared in a different lexical scope and therefore resolved as nil. The join routine now directly resolves the already-observed Workspace.BossArena.ClickBox.Prompt and logs the resolved target before attempting movement and E input. It retains v90's corrected join-lock handling and staged loader diagnostics.
 

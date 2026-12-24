@@ -1,0 +1,7246 @@
+-- OG AFS - Panel v54
+-- v54 Dimension 2 Broly boss reconnaissance (diagnostics only):
+--  1) Adds a dedicated Broly tab without changing the existing Kurama farm.
+--  2) Scans current dimension, Broly/Boss models, roots, Humanoids, health UI,
+--     ValueBases, attributes, and model-local interaction prompts.
+--  3) Scans nearby arena/join/enter prompts and ClickDetectors with full paths.
+--  4) Adds a 10-second player HP sample for observing incoming boss damage.
+--  5) Does not join, teleport, equip, or attack the Broly boss automatically.
+-- v47 Portal-aware Dimension Travel:
+--  1) Scans Workspace for physical dimension portals, prompts, and click targets.
+--  2) Matches destination labels/names/attributes to Dimension 1-6.
+--  3) Approaches the matching portal and activates its native prompt/click/touch interaction.
+--  4) Verifies travel using PlayerDataClient.Data.SpawnDimension.
+--  5) Retains the native GUI travel-menu route as a fallback.
+--  6) Adds portal diagnostics so unknown portal hierarchy can be identified safely.
+-- v49 Portal confirmation fix:
+--  1) Uses the physical portal's own ProximityPrompt parent as the approach point.
+--  2) After activating a destination-labelled "Enter Portal" prompt, waits for
+--     Main.Category.Frames.Portal.Container.Confirm.
+--  3) Confirms only when the portal model and prompt both identify the requested dimension.
+--  4) Logs the game's TeleportTo value and confirmation details before confirming.
+--  5) Verifies the result through SpawnDimension; it does not guess remote names.
+-- v48 Dimension targeting correction:
+--  1) Excludes this script's own GUI from native destination/menu searches.
+--  2) Restricts destination buttons to Main.Category.Frames.Portal.
+--  3) Restricts menu opener searches to Main.Category navigation controls.
+--  4) Adds a focused Portal UI tree/Confirm diagnostic and concise portal geometry output.
+--  5) Never approaches or activates an unidentified portal part.
+--
+-- v45 Kurama diagonal aerial skill route:
+--  1) Replaces the stationary overhead burst with three offset positions around Kurama.
+--  2) E fires from the NorthEast diagonal, R from West, and F from SouthEast.
+--  3) Keeps the configurable 150-stud vertical height and adds a horizontal offset.
+--  4) Sets the default gap between skill keys to 0.8 seconds.
+--  5) Repositions and aims downward before each skill, then restores player/camera state.
+--  6) Preserves v44 input fallbacks, HP measurement, and all prior automation features.
+-- v43 UI navigation fix:
+--  1) Makes the left navigation scrollable on short/mobile screens.
+--  2) Moves FRUITS to the second navigation position and highlights it.
+--  3) Gives this version a unique ScreenGui name to prevent stale panel confusion.
+-- v41 respawn-persistent unified farming:
+--  1) Player death no longer disarms unified Auto Boss Farm when repeat mode is armed.
+--  2) Waits for a new living character after respawn, then re-equips slot 5.
+--  3) Forces a fresh World Boss join interaction after respawn before restarting combat.
+--  4) Keeps the unified toggle ON and session metrics continuous across deaths.
+--  5) Manual OFF, configured HP emergency stop, unavailable input, and shutdown still stop automation.
+-- v40 cooldown regression fix:
+--  1) Only scans timer nodes nested under the exact Palm Rotation UI entry.
+--  2) Ignores generic Ready/Available labels and unrelated Palm abilities.
+--  3) A pre-cast Ready state can no longer reduce the post-cast cooldown to 0.25s.
+--  4) Enforces the configured fallback cooldown as a hard minimum lockout.
+--  5) A valid UI timer may extend the lockout, but cannot shorten that minimum.
+--  6) Preserves v39 four-corner combat, v38 optimizer/FPS, v36 metrics, and unified join.
+--  7) Keeps the HP percentage stop disabled by default (0%) with the 0-HP stop intact.
+--
+-- Stop a previous OGAFS execution before starting this version. This prevents
+-- two copies of the boss controller from fighting over the same character.
+if getgenv then
+    local previousStop = getgenv().OGAFS_Stop
+    if type(previousStop) == "function" then
+        pcall(previousStop)
+    end
+end
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local VirtualUser = game:GetService("VirtualUser")
+local TweenService = game:GetService("TweenService")
+
+local LP = Players.LocalPlayer
+
+if getgenv and getgenv().OGAFS_Stop then pcall(getgenv().OGAFS_Stop) end
+local THREADS, CONNS = {}, {}
+local realTask, realRun = task, RunService
+local task = setmetatable({spawn = function(...)
+    local t = realTask.spawn(...)
+    THREADS[#THREADS + 1] = t
+    return t
+end}, {__index = realTask})
+local RunService = {Heartbeat = {Connect = function(_, fn)
+    local c = realRun.Heartbeat:Connect(fn)
+    CONNS[#CONNS + 1] = c
+    return c
+end}}
+
+local STAT_NAMES = {"Strength", "Chakra", "Durability", "Speed", "Agility", "Sword"}
+local SHORT_STATS = {
+    str = "Strength", stre = "Strength",
+    chak = "Chakra", chakra = "Chakra",
+    dur = "Durability", dura = "Durability",
+    spd = "Speed", spee = "Speed",
+    agi = "Agility", agil = "Agility",
+    swd = "Sword", sword = "Sword",
+}
+
+local STAT_ALIASES = {
+    {"physical strength", "Strength"},
+    {"phys strength", "Strength"},
+    {"physical str", "Strength"},
+    {"phys str", "Strength"},
+}
+for _, sn in ipairs(STAT_NAMES) do
+    STAT_ALIASES[#STAT_ALIASES + 1] = {sn:lower(), sn}
+end
+for short, full in pairs(SHORT_STATS) do
+    STAT_ALIASES[#STAT_ALIASES + 1] = {short:lower(), full}
+end
+table.sort(STAT_ALIASES, function(a, b) return #a[1] > #b[1] end)
+
+local S = {
+    train = { Strength = false, Chakra = false, Durability = false,
+              Speed = false, Agility = false, Sword = false },
+    trainInterval = 1.0,
+    farmOn = false, farmInterval = 0.5, farmName = "",
+    boomOn = false, boomInterval = 2.5,
+    questAuto = false, questInterval = 1.5,
+    questGoal = nil, questGoalLabel = nil, questParsedLabel = nil,
+    questFarm = false,
+    caseAuto = false, caseInterval = 1.5, caseMaxDistance = 50000,
+    caseAttempted = {}, caseStatusLabel = nil,
+    fruitAuto = false, fruitInterval = 2.0, fruitMaxDistance = 50000,
+    fruitAttempted = {}, fruitStatusLabel = nil, fruitLastWaitLogAt = 0,
+    mobAuto = false, mobNameFilter = "", mobMaxHealth = 300,
+    mobAttackInterval = 0.75, mobAdaptiveDelay = 0.75,
+    mobMaxHitsPerTarget = 80,
+    mobMaxDistance = 10000,
+    mobSkippedTargets = setmetatable({}, {__mode = "k"}),
+    mobNoTargetLogAt = 0, mobStatusLabel = nil, mobToggleSet = nil,
+    kuramaAuto = false, kuramaCooldown = 12.0, kuramaCooldownAuto = true,
+    kuramaCornerOffset = 500, kuramaCornerInterval = 1.25,
+    kuramaMinDistance = 500, kuramaCastDelay = 1.5, kuramaStopHPPercent = 0,
+    kuramaEscapeVerifyDelay = 0.18, kuramaEscapeSnapTolerance = 35,
+    kuramaAerialSkillsEnabled = true, kuramaAerialHeight = 150, kuramaAerialOffset = 150, kuramaAerialKeyGap = 0.80,
+    kuramaAerialSkillsToggleSet = nil,
+    kuramaMasterEnabled = false, kuramaState = "OFF", kuramaRuntimeErrorCount = 0,
+    kuramaMasterToggleSet = nil, kuramaStatsLabels = {}, kuramaStatsLastUiUpdate = 0,
+    kuramaStatusLabel = nil, kuramaToggleSet = nil, kuramaBusy = false,
+    kuramaAutoJoin = false, kuramaJoinBusy = false, kuramaJoinEquipSent = false,
+    kuramaJoinInterval = 4.0, kuramaJoinToggleSet = nil, kuramaJoinStatusLabel = nil,
+    kuramaJoinLastNoTargetLog = 0,
+    kuramaRepeatPending = false, kuramaJoinedAwaitingBoss = false,
+    kuramaRespawnPending = false, kuramaDeadCharacter = nil,
+    kuramaRespawnCharacter = nil, kuramaRespawnCharacterAt = 0,
+    kuramaRespawnLastLogAt = 0, kuramaMustRejoinAfterRespawn = false,
+    kuramaJoinConfirmedAt = 0, kuramaJoinWaitLogAt = 0,
+    kuramaBossMissingSince = 0, kuramaBossMissingLogAt = 0,
+    espOn = false, espName = "", espDist = 1500,
+    autoSword = true,
+    log = {}, logBox = nil, gui = nil,
+    statChips = {},
+    tpEntries = {},
+    gfxToggleSet = nil, gfxStatusLabel = nil, gfxFPSLabel = nil,
+    dimensionBusy = false, dimensionStatusLabel = nil,
+    brolyLoopOn = false, brolyLoopGeneration = 0, brolyLoopRestore = nil,
+    brolyPalmRequest = false, brolyPalmReadyAt = 0,
+    brolyPalmCooldown = 12, brolyPalmCastDelay = 1.5,
+    brolyAerialHeight = 50, brolyAerialKeyGap = 0.45, brolyStopHPPercent = 70,
+}
+
+-- Session-only Kurama metrics. These are observational counters; they do not
+-- alter damage, cooldowns, or server-side combat validation.
+local KS = {
+    sessionStartedAt = os.clock(),
+    kills = 0,
+    totalBossDamage = 0,
+    totalCasts = 0,
+    successfulCasts = 0,
+    unsuccessfulCasts = 0,
+    completedRounds = 0,
+    totalRoundSeconds = 0,
+    totalPlayerHPLost = 0,
+    currentFightStartedAt = 0,
+    currentFightStartHP = nil,
+    currentFightLastPlayerHP = nil,
+    currentFightPlayerHPLost = 0,
+    currentFightDamage = 0,
+    currentFightCasts = 0,
+    currentFightLastBossHP = nil,
+    lastRoundDamage = 0,
+    lastRoundSeconds = 0,
+    lastBossRef = nil,
+    lastCooldownSource = "not scanned",
+    lastCooldownSeconds = nil,
+    lastDamage = 0,
+}
+
+local function getStatFunc()
+    local rsp = ReplicatedStorage:FindFirstChild("RSPackage")
+    local ev = rsp and rsp:FindFirstChild("Events")
+    return ev and ev:FindFirstChild("StatFunction")
+end
+
+local function getGenEvent()
+    local rsp = ReplicatedStorage:FindFirstChild("RSPackage")
+    local ev = rsp and rsp:FindFirstChild("Events")
+    return ev and ev:FindFirstChild("GeneralEvent")
+end
+
+local function getGF()
+    local rsp = ReplicatedStorage:FindFirstChild("RSPackage")
+    local ev = rsp and rsp:FindFirstChild("Events")
+    return ev and ev:FindFirstChild("GeneralFunction")
+end
+
+local function getPlayerData()
+    local pd = ReplicatedStorage:FindFirstChild("Client")
+    pd = pd and pd:FindFirstChild("Game")
+    pd = pd and pd:FindFirstChild("Interface")
+    pd = pd and pd:FindFirstChild("PlayerDataClient")
+    if not pd then return nil end
+    local ok, mod = pcall(require, pd)
+    if ok and type(mod) == "table" and type(mod.Data) == "table" then return mod.Data end
+    return nil
+end
+
+local function getSwordsModule()
+    local d = ReplicatedStorage:FindFirstChild("Dictionaries")
+    local s = d and d:FindFirstChild("Swords")
+    if not s then return nil end
+    local ok, mod = pcall(require, s)
+    if ok and type(mod) == "table" then return mod end
+    return nil
+end
+
+local function addLog(s)
+    local line = tostring(s)
+    S.log[#S.log + 1] = line
+    if #S.log > 600 then
+        local t = {}
+        for i = #S.log - 400, #S.log do t[#t + 1] = S.log[i] end
+        S.log = t
+    end
+    print("[OGAFS] " .. line)
+end
+
+task.spawn(function()
+    while true do
+        task.wait(0.3)
+        if S.logBox and S.logBox.Parent then
+            pcall(function() S.logBox.Text = table.concat(S.log, "\n") end)
+        end
+    end
+end)
+
+local function hrp()
+    local c = LP.Character
+    return c and c:FindFirstChild("HumanoidRootPart")
+end
+
+local function fmt(v)
+    if type(v) ~= "number" then return tostring(v) end
+    if v >= 1e27 then return string.format("%.2foc", v / 1e27) end
+    if v >= 1e24 then return string.format("%.2fSp", v / 1e24) end
+    if v >= 1e18 then return string.format("%.2fQn", v / 1e18) end
+    if v >= 1e15 then return string.format("%.2fqd", v / 1e15) end
+    if v >= 1e12 then return string.format("%.2fT", v / 1e12) end
+    if v >= 1e9 then return string.format("%.2fB", v / 1e9) end
+    if v >= 1e6 then return string.format("%.2fM", v / 1e6) end
+    if v >= 1e3 then return string.format("%.1fK", v / 1e3) end
+    return tostring(math.floor(v * 100) / 100)
+end
+
+local function parseNum(s)
+    if not s then return nil end
+    s = tostring(s):gsub(",", "")
+    local num, suf = s:match("([%d%.]+)%s*([%a]*)")
+    if not num then return nil end
+    local v = tonumber(num)
+    if not v then return nil end
+    local u = (suf or ""):lower()
+    if u == "k" then v = v * 1e3
+    elseif u == "m" then v = v * 1e6
+    elseif u == "b" then v = v * 1e9
+    elseif u == "t" then v = v * 1e12
+    elseif u == "qd" then v = v * 1e15
+    elseif u == "qn" then v = v * 1e18
+    elseif u == "sp" then v = v * 1e24
+    elseif u == "oc" then v = v * 1e27
+    end
+    return v
+end
+
+local function parseProgressPair(s)
+    if not s then return nil, nil end
+    local currentRaw, targetRaw = tostring(s):match(
+        "([%d,%.]+%s*[%a]*)%s*/%s*([%d,%.]+%s*[%a]*)"
+    )
+    if not currentRaw or not targetRaw then return nil, nil end
+    return parseNum(currentRaw), parseNum(targetRaw)
+end
+
+local function getPads(statName)
+    local mi = Workspace:FindFirstChild("MouseIgnore")
+    local out = {}
+    if not mi then return out end
+    for _, d in ipairs(mi:GetChildren()) do
+        if d:IsA("BasePart") and d.Name == statName then
+            out[#out + 1] = d
+        end
+    end
+    return out
+end
+
+local function padInfo(pad)
+    local req, mult, area = nil, nil, nil
+    local r = pad:FindFirstChild("Requires")
+    if r and r:IsA("ValueBase") and type(r.Value) == "number" then req = r.Value end
+    local m = pad:FindFirstChild("Multiply")
+    if m and m:IsA("ValueBase") and type(m.Value) == "number" then mult = m.Value end
+    local a = pad:FindFirstChild("AreaName")
+    if a and a:IsA("ValueBase") then area = tostring(a.Value) end
+    return {pad = pad, req = req, mult = mult, area = area}
+end
+
+local function deepScan(tbl, depth, out, seen)
+    if type(tbl) ~= "table" or depth > 3 then return end
+    if seen[tbl] then return end
+    seen[tbl] = true
+    local n = 0
+    for k, v in pairs(tbl) do
+        n = n + 1
+        if n > 300 then break end
+        if type(k) == "string" then
+            local kl = k:lower()
+            for _, sn in ipairs(STAT_NAMES) do
+                if kl:find(sn:lower(), 1, true) and type(v) == "number" then
+                    out[sn] = math.max(out[sn] or 0, v)
+                end
+            end
+        end
+        if type(v) == "table" then deepScan(v, depth + 1, out, seen) end
+    end
+end
+
+local function tryReadStats()
+    local found = {}
+    local d = getPlayerData()
+    if d and type(d.Stats) == "table" then
+        for _, sn in ipairs(STAT_NAMES) do
+            local entry = d.Stats[sn]
+            if type(entry) == "table" and type(entry[1]) == "number" then
+                found[sn] = entry[1]
+            end
+        end
+    end
+
+    -- Use visible UI values only when the authoritative PlayerDataClient value
+    -- for that stat was unavailable.
+    local pg = LP:FindFirstChild("PlayerGui")
+    if pg then
+        local n = 0
+        for _, dd in ipairs(pg:GetDescendants()) do
+            n = n + 1
+            if n > 4000 then break end
+            local okT, txt = pcall(function()
+                if dd:IsA("TextLabel") or dd:IsA("TextButton") or dd:IsA("TextBox") then
+                    return dd.Text
+                end
+            end)
+            if okT and txt and #txt > 0 and #txt < 60 and not (S.gui and dd:IsDescendantOf(S.gui)) then
+                local low = txt:lower()
+                for _, sn in ipairs(STAT_NAMES) do
+                    if found[sn] == nil then
+                        local idx = low:find(sn:lower(), 1, true)
+                        if idx then
+                            local rest = txt:sub(1, idx - 1) .. " " .. txt:sub(idx + #sn)
+                            local v = parseNum(rest)
+                            if v and v > 0 then found[sn] = v end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    local function grab(container)
+        if not container then return end
+        local okA, attrs = pcall(function() return container:GetAttributes() end)
+        if okA and type(attrs) == "table" then
+            for k, v in pairs(attrs) do
+                if type(v) == "number" then
+                    for _, sn in ipairs(STAT_NAMES) do
+                        if found[sn] == nil and tostring(k):lower():find(sn:lower(), 1, true) then
+                            found[sn] = v
+                        end
+                    end
+                end
+            end
+        end
+        local okC, kids = pcall(function() return container:GetChildren() end)
+        if okC then
+            for _, c in ipairs(kids) do
+                if c:IsA("ValueBase") and type(c.Value) == "number" then
+                    for _, sn in ipairs(STAT_NAMES) do
+                        if found[sn] == nil and c.Name:lower():find(sn:lower(), 1, true) then
+                            found[sn] = c.Value
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    grab(LP)
+    grab(LP.Character)
+    local rsp = ReplicatedStorage:FindFirstChild("RSPackage")
+    if rsp then
+        local vs = rsp:FindFirstChild("VariableStorage")
+        local mods = {}
+        if vs then
+            mods[#mods + 1] = vs:FindFirstChild("RSService")
+            mods[#mods + 1] = vs:FindFirstChild("ServicesModule")
+        end
+        mods[#mods + 1] = rsp:FindFirstChild("ReplicaController")
+        for _, mod in ipairs(mods) do
+            if mod and mod:IsA("ModuleScript") then
+                local ok, res = pcall(require, mod)
+                if ok and type(res) == "table" then
+                    local extra = {}
+                    deepScan(res, 0, extra, {})
+                    for sn, value in pairs(extra) do
+                        if found[sn] == nil then found[sn] = value end
+                    end
+                end
+            end
+        end
+    end
+    return found
+end
+
+local statsCache = {t = -999, vals = {}}
+local function readStatsCached()
+    if os.clock() - statsCache.t < 2 then return statsCache.vals end
+    local ok, vals = pcall(tryReadStats)
+    statsCache = {t = os.clock(), vals = (ok and type(vals) == "table") and vals or {}}
+    return statsCache.vals
+end
+
+local padChoice = {}
+
+local function chooseBestPad(stat, force)
+    local cache = padChoice[stat]
+    if not force and cache and os.clock() - cache.t < 5 and cache.pad and cache.pad.Parent then
+        return cache.pad, cache
+    end
+    if force then statsCache.t = -999 end
+    local pads = getPads(stat)
+    if #pads == 0 then padChoice[stat] = nil; return nil end
+    local infos = {}
+    for _, p in ipairs(pads) do infos[#infos + 1] = padInfo(p) end
+    local cur = readStatsCached()[stat] or 0
+    local qualified, rest = {}, {}
+    for _, inf in ipairs(infos) do
+        if inf.req and inf.req <= cur + 0.5 then
+            qualified[#qualified + 1] = inf
+        else
+            rest[#rest + 1] = inf
+        end
+    end
+    local chosen, why
+    if #qualified > 0 then
+        table.sort(qualified, function(a, b)
+            if a.req ~= b.req then return a.req > b.req end
+            return (a.mult or 0) > (b.mult or 0)
+        end)
+        chosen = qualified[1]
+        why = string.format("req %s <= cur %s", fmt(chosen.req), fmt(cur))
+    elseif #rest > 0 then
+        table.sort(rest, function(a, b)
+            local ar = a.req or math.huge
+            local br = b.req or math.huge
+            return ar < br
+        end)
+        chosen = rest[1]
+        why = string.format("starter - lowest req %s (cur %s)",
+            chosen.req and fmt(chosen.req) or "?", fmt(cur))
+    else
+        chosen = infos[1]
+        why = "no pad info"
+    end
+    local res = {t = os.clock(), pad = chosen.pad, req = chosen.req,
+                 mult = chosen.mult, area = chosen.area, why = why, cur = cur}
+    padChoice[stat] = res
+    return chosen.pad, res
+end
+
+local function nearestDummy(maxDist, filter)
+    local dums = Workspace:FindFirstChild("Dummies")
+    if not dums then return nil end
+    local h = hrp()
+    if not h then return nil end
+    local best, bestD = nil, maxDist or 1500
+    for _, d in ipairs(dums:GetChildren()) do
+        if d:IsA("Model") and d:FindFirstChildOfClass("Humanoid") then
+            if filter == "" or d.Name:lower():find(filter:lower(), 1, true) then
+                local r = d:FindFirstChild("HumanoidRootPart")
+                local hum = d:FindFirstChildOfClass("Humanoid")
+                if r and hum and hum.Health > 0 then
+                    local dist = (r.Position - h.Position).Magnitude
+                    if dist < bestD then best, bestD = d, dist end
+                end
+            end
+        end
+    end
+    return best
+end
+
+local function nearestQuestTarget(maxDist, filter)
+    local h = hrp()
+    if not h then return nil end
+    local folders = {}
+    local dummies = Workspace:FindFirstChild("Dummies")
+    if dummies then folders[#folders + 1] = dummies end
+    local scriptable = Workspace:FindFirstChild("Scriptable")
+    local spawned = scriptable and scriptable:FindFirstChild("SpawnedMobs")
+    if spawned then folders[#folders + 1] = spawned end
+    local npcs = Workspace:FindFirstChild("NPCs")
+    if npcs then folders[#folders + 1] = npcs end
+
+    local best, bestD = nil, maxDist or 2000
+    local wanted = (filter or ""):lower()
+    for _, folder in ipairs(folders) do
+        for _, model in ipairs(folder:GetChildren()) do
+            if model:IsA("Model") then
+                local hum = model:FindFirstChildOfClass("Humanoid")
+                local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
+                local nameMatch = wanted == "" or model.Name:lower():find(wanted, 1, true)
+                if hum and hum.Health > 0 and root and root:IsA("BasePart") and nameMatch then
+                    local dist = (root.Position - h.Position).Magnitude
+                    if dist < bestD then best, bestD = model, dist end
+                end
+            end
+        end
+    end
+    return best
+end
+
+local function swordHitPart()
+    local char = LP.Character
+    if not char then return nil end
+    local sw = char:FindFirstChild("SWORD", true)
+    if not sw then return nil end
+    local hp = sw:FindFirstChild("HitPart", true)
+    if hp and hp:IsA("BasePart") then return hp end
+    return nil
+end
+
+local function touchPart(a, b)
+    if not (a and b and firetouchinterest) then return end
+    pcall(function()
+        firetouchinterest(a, b, 0)
+        task.wait(0.03)
+        firetouchinterest(a, b, 1)
+    end)
+end
+
+local function trainSwordViaDummy()
+    local dummy = nearestDummy(6000, "")
+    if not dummy then return false end
+    local h = hrp()
+    local root = dummy:FindFirstChild("HumanoidRootPart") or dummy.PrimaryPart
+    if not (h and root) then return false end
+    if (h.Position - root.Position).Magnitude > 6 then
+        h.Anchored = false
+        h.CFrame = CFrame.new(root.Position + Vector3.new(0, 0, 4))
+    end
+    h.CFrame = CFrame.lookAt(h.Position, root.Position)
+    local hp = swordHitPart()
+    if hp then
+        for _, nm in ipairs({"HumanoidRootPart", "UpperTorso", "LowerTorso", "Head"}) do
+            local p = dummy:FindFirstChild(nm)
+            if p and p:IsA("BasePart") then touchPart(hp, p) end
+        end
+    end
+    local ge = getGenEvent()
+    if ge then pcall(function() ge:FireServer("SpecialAction", {Request = "Click"}) end) end
+    return true
+end
+
+local function bestOwnedSword()
+    local d = getPlayerData()
+    if not d or type(d.SwordID) ~= "table" then return nil end
+    local mod = getSwordsModule()
+    if not mod or type(mod.Stats) ~= "table" then return nil end
+    local best, bestMult = nil, -1
+    for name, st in pairs(mod.Stats) do
+        if type(st) == "table" and type(st.Multiplier) == "number" then
+            local id = st.ID and tostring(st.ID)
+            if id then
+                local owned = d.SwordID[id] or d.SwordID[tonumber(id)]
+                if owned and st.Multiplier > bestMult then
+                    best = {name = name, id = id, mult = st.Multiplier}
+                    bestMult = st.Multiplier
+                end
+            end
+        end
+    end
+    return best
+end
+
+local lastEquipTry = 0
+local function equipBestSword(forceLog)
+    local best = bestOwnedSword()
+    if not best then return nil end
+    local d = getPlayerData()
+    local cur = d and d.Sword
+    if cur == best.name and not forceLog then return best end
+    if os.clock() - lastEquipTry < 1.5 then return best end
+    lastEquipTry = os.clock()
+    local gf = getGF()
+    if not gf then return best end
+    local ok, res = pcall(function() return gf:InvokeServer("ES", best.id) end)
+    addLog(string.format("auto sword -> %s (x%s) ok=%s res=%s", best.name, fmt(best.mult), tostring(ok), tostring(res)))
+    return best
+end
+
+task.spawn(function()
+    while true do
+        task.wait(5)
+        if S.autoSword then pcall(equipBestSword) end
+    end
+end)
+
+local function tpBestForStat(stat)
+    if stat == "Sword" then
+        local dummy = nearestDummy(6000, "")
+        local h0 = hrp()
+        if dummy and h0 then
+            local r = dummy:FindFirstChild("HumanoidRootPart") or dummy.PrimaryPart
+            if r then
+                h0.Anchored = false
+                h0.CFrame = CFrame.new(r.Position + Vector3.new(0, 0, 4))
+                addLog("TP Sword -> nearest dummy (no Sword pad)")
+                return true
+            end
+        end
+        addLog("no dummies for Sword")
+        return false
+    end
+    local pad, info = chooseBestPad(stat, true)
+    if not pad then addLog("no pads for " .. stat); return false end
+    local h = hrp()
+    if h then
+        h.Anchored = false
+        h.CFrame = CFrame.new(pad.Position + Vector3.new(0, 2.5, 0))
+    else
+        addLog("TP failed: HumanoidRootPart missing")
+        return false
+    end
+    addLog(string.format("TP best %s [%s x%s] @(%.0f,%.0f,%.0f) req=%s cur=%s [%s]",
+        stat, tostring(info.area), tostring(info.mult),
+        pad.Position.X, pad.Position.Y, pad.Position.Z,
+        info.req and fmt(info.req) or "?",
+        info.cur and fmt(info.cur) or "?",
+        info.why))
+    return true
+end
+
+local function scanPadTiers()
+    addLog("== PAD TIERS SCAN ==")
+    local cur = readStatsCached()
+    for _, stat in ipairs(STAT_NAMES) do
+        local pads = getPads(stat)
+        if #pads > 0 then
+            local cs = cur[stat] or 0
+            addLog(string.format("%s pads: %d | cur=%s", stat, #pads, fmt(cs)))
+            local infos = {}
+            for _, p in ipairs(pads) do infos[#infos + 1] = padInfo(p) end
+            table.sort(infos, function(a, b)
+                return (a.req or math.huge) < (b.req or math.huge)
+            end)
+            for i, inf in ipairs(infos) do
+                local p = inf.pad
+                local ok = inf.req and inf.req <= cs + 0.5
+                addLog(string.format("  #%d [%s x%s] @(%.0f,%.0f,%.0f) req=%s %s",
+                    i, tostring(inf.area), tostring(inf.mult),
+                    p.Position.X, p.Position.Y, p.Position.Z,
+                    inf.req and fmt(inf.req) or "?",
+                    ok and "ELIGIBLE" or ""))
+            end
+        else
+            addLog(stat .. " pads: 0" .. (stat == "Sword" and " (trains via Dummies)" or ""))
+        end
+    end
+end
+
+local function trainOnce(statName)
+    if statName == "Sword" then
+        if S.autoSword then equipBestSword() end
+        return trainSwordViaDummy()
+    end
+    local f = getStatFunc()
+    if not f then
+        addLog("train " .. statName .. " ERR: StatFunction missing")
+        return false
+    end
+    local ok, ret = pcall(function() return f:InvokeServer("Stat", statName) end)
+    addLog(string.format("train %s -> %s", statName, ok and tostring(ret) or ("ERR " .. tostring(ret))))
+    return ok
+end
+
+-- Normal stat training yields while Auto Quest controls movement.
+task.spawn(function()
+    while true do
+        if S.questAuto or S.caseAuto or S.fruitAuto or S.mobAuto or S.kuramaAuto or S.kuramaAutoJoin then
+            task.wait(0.4)
+        else
+            local any = false
+            for _, stat in ipairs(STAT_NAMES) do
+                if S.train[stat] then
+                    any = true
+                    if stat == "Sword" then
+                        if S.autoSword then equipBestSword() end
+                        trainSwordViaDummy()
+                    else
+                        local pad = chooseBestPad(stat)
+                        if pad then
+                            local h = hrp()
+                            if h and (h.Position - pad.Position).Magnitude > 20 then
+                                h.Anchored = false
+                                h.CFrame = CFrame.new(pad.Position + Vector3.new(0, 2.5, 0))
+                            end
+                        end
+                        trainOnce(stat)
+                    end
+                    task.wait(S.trainInterval)
+                end
+            end
+            if not any then task.wait(0.3) end
+        end
+    end
+end)
+
+local function farmOnce(questMode)
+    local dummy
+    if questMode then
+        dummy = nearestQuestTarget(2000, S.farmName)
+    else
+        dummy = nearestDummy(2000, S.farmName)
+    end
+    if not dummy then return false end
+    local h = hrp()
+    local root = dummy:FindFirstChild("HumanoidRootPart") or dummy.PrimaryPart
+    if not (h and root) then return false end
+    if (h.Position - root.Position).Magnitude > 6 then
+        h.Anchored = false
+        h.CFrame = CFrame.new(root.Position + Vector3.new(0, 0, 4))
+    end
+    h.CFrame = CFrame.lookAt(h.Position, root.Position)
+    local hp = swordHitPart()
+    if hp then
+        for _, nm in ipairs({"HumanoidRootPart", "UpperTorso", "LowerTorso", "Head"}) do
+            local p = dummy:FindFirstChild(nm)
+            if p and p:IsA("BasePart") then touchPart(hp, p) end
+        end
+    end
+    local ge = getGenEvent()
+    if ge then pcall(function() ge:FireServer("SpecialAction", {Request = "Click"}) end) end
+    return true
+end
+
+-- ============ SPAWNED MOB DIAGNOSTICS ============
+-- v21: the game's visible mob HP can differ from Humanoid.Health.
+-- Read a health fraction or custom health ValueBase under the mob first.
+-- Humanoid.Health is retained as a fallback and is explicitly marked as such.
+local function getSpawnedMobsFolder()
+    local scriptable = Workspace:FindFirstChild("Scriptable")
+    return scriptable and scriptable:FindFirstChild("SpawnedMobs")
+end
+
+local function getMobHumanoid(model)
+    if not model or not model:IsA("Model") then return nil end
+    return model:FindFirstChildOfClass("Humanoid")
+        or model:FindFirstChildWhichIsA("Humanoid", true)
+end
+
+local function getMobRoot(model)
+    if not model or not model:IsA("Model") then return nil end
+    local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
+    if root and root:IsA("BasePart") then return root end
+    return model:FindFirstChildWhichIsA("BasePart", true)
+end
+
+local function parseMobHealthFraction(raw)
+    if type(raw) ~= "string" then return nil end
+    raw = raw:gsub("<[^>]->", ""):gsub("[%c]", " ")
+    local currentRaw, maxRaw = raw:match(
+        "([%d,%.]+%s*[%a]*)%s*/%s*([%d,%.]+%s*[%a]*)"
+    )
+    if not currentRaw or not maxRaw then return nil end
+    local current, maximum = parseNum(currentRaw), parseNum(maxRaw)
+    if not current or not maximum or maximum <= 0 or current < 0 then
+        return nil
+    end
+    return current, maximum
+end
+
+local function getMobHealthSnapshot(model)
+    local hum = getMobHumanoid(model)
+    local best = nil
+    local ok, descendants = pcall(function() return model:GetDescendants() end)
+
+    if ok then
+        for _, d in ipairs(descendants) do
+            if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
+                local current, maximum = parseMobHealthFraction(tostring(d.Text or ""))
+                if current and maximum then
+                    local lowerName = d.Name:lower()
+                    local priority = 5
+                    if lowerName == "health" or lowerName == "hp" then
+                        priority = 8
+                    elseif lowerName:find("health", 1, true) or lowerName:find("hp", 1, true) then
+                        priority = 7
+                    elseif d.Parent and (d.Parent.Name:lower():find("health", 1, true)
+                        or d.Parent.Name:lower():find("info", 1, true)) then
+                        priority = 6
+                    end
+                    if not best or priority > best.priority then
+                        best = {
+                            current = current,
+                            maximum = maximum,
+                            source = "UI " .. d:GetFullName(),
+                            raw = tostring(d.Text),
+                            priority = priority,
+                            isDisplay = true,
+                        }
+                    end
+                end
+            elseif d:IsA("ValueBase") and type(d.Value) == "number" then
+                local n = d.Name:lower()
+                if n == "health" or n == "currenthealth" or n == "hp" then
+                    local maxObj = model:FindFirstChild("MaxHealth", true)
+                        or model:FindFirstChild("MaxHP", true)
+                    local maximum = maxObj and maxObj:IsA("ValueBase")
+                        and type(maxObj.Value) == "number" and maxObj.Value or nil
+                    if maximum and maximum > 0 and (not best or best.priority < 3) then
+                        best = {
+                            current = d.Value,
+                            maximum = maximum,
+                            source = "ValueBase " .. d:GetFullName(),
+                            raw = tostring(d.Value) .. "/" .. tostring(maximum),
+                            priority = 3,
+                            isDisplay = true,
+                        }
+                    end
+                end
+            end
+        end
+    end
+
+    if best then return best end
+    if hum then
+        return {
+            current = hum.Health,
+            maximum = hum.MaxHealth,
+            source = "Humanoid.Health (fallback only)",
+            raw = tostring(hum.Health) .. "/" .. tostring(hum.MaxHealth),
+            isDisplay = false,
+        }
+    end
+    return nil
+end
+
+local function mobHealthSummary(model)
+    local snap = getMobHealthSnapshot(model)
+    local hum = getMobHumanoid(model)
+    local humText = hum and string.format(" Humanoid=%s/%s", fmt(hum.Health), fmt(hum.MaxHealth)) or " Humanoid=missing"
+    if not snap then return "HP=unreadable" .. humText end
+    return string.format("HP=%s/%s source=%s%s",
+        fmt(snap.current), fmt(snap.maximum), snap.source, humText)
+end
+
+local function logMobHealthSources(model)
+    local count = 0
+    for _, d in ipairs(model:GetDescendants()) do
+        if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
+            local raw = tostring(d.Text or "")
+            local lowerName = d.Name:lower()
+            if raw:find("/", 1, true) or lowerName:find("health", 1, true)
+                or lowerName == "hp" then
+                addLog(string.format("MOBS HP SOURCE: %s text=%q", d:GetFullName(), raw:sub(1, 90)))
+                count = count + 1
+                if count >= 12 then break end
+            end
+        elseif d:IsA("ValueBase") then
+            local lowerName = d.Name:lower()
+            if lowerName:find("health", 1, true) or lowerName == "hp" then
+                addLog(string.format("MOBS HP VALUE: %s value=%s", d:GetFullName(), tostring(d.Value)))
+                count = count + 1
+                if count >= 12 then break end
+            end
+        end
+    end
+    if count == 0 then addLog("MOBS HP SOURCE: no health text/value objects found under target model") end
+end
+
+local function collectSpawnedMobModels()
+    local folder = getSpawnedMobsFolder()
+    local models, seen = {}, {}
+    if not folder then return models, nil end
+
+    for _, d in ipairs(folder:GetDescendants()) do
+        if d:IsA("Model") and not seen[d] then
+            local hum = getMobHumanoid(d)
+            local root = getMobRoot(d)
+            if hum and root then
+                seen[d] = true
+                models[#models + 1] = d
+            end
+        end
+    end
+
+    for _, d in ipairs(folder:GetChildren()) do
+        if d:IsA("Model") and not seen[d] then
+            local hum = getMobHumanoid(d)
+            local root = getMobRoot(d)
+            if hum and root then
+                seen[d] = true
+                models[#models + 1] = d
+            end
+        end
+    end
+
+    return models, folder
+end
+
+local function nearestSpawnedMob(maxDist, requireDisplayHealth, maxHealth, nameFilter, skipped, preferLowHP)
+    local h = hrp()
+    if not h then return nil end
+
+    local models = collectSpawnedMobModels()
+    local limit = maxDist or 10000
+    local nearest, nearestDist = nil, limit
+    local lowHPBest, lowHPDist, lowHPValue = nil, math.huge, math.huge
+    local priorityRadius = math.min(limit, 1200)
+    local wanted = tostring(nameFilter or ""):lower()
+    local hpCap = tonumber(maxHealth) or 0
+
+    for _, model in ipairs(models) do
+        if not (skipped and skipped[model])
+            and (wanted == "" or model.Name:lower():find(wanted, 1, true)) then
+            local hum = getMobHumanoid(model)
+            local root = getMobRoot(model)
+            local snap = getMobHealthSnapshot(model)
+            local hasDisplay = snap and snap.isDisplay == true
+            local alive
+
+            -- The visible custom HP display is authoritative for these mobs.
+            if hasDisplay then
+                alive = snap.current > 0
+            elseif requireDisplayHealth then
+                alive = false
+            else
+                alive = hum and hum.Health > 0
+            end
+
+            local hpAllowed = hpCap <= 0 or (hasDisplay and snap.maximum <= hpCap)
+            if alive and hpAllowed and root and root.Parent then
+                local dist = (root.Position - h.Position).Magnitude
+                if dist < nearestDist then
+                    nearest, nearestDist = model, dist
+                end
+
+                -- Auto grinder prefers the lowest current HP among targets
+                -- in the nearby priority radius; this reduces hits per kill.
+                if preferLowHP and hasDisplay and dist <= priorityRadius then
+                    if snap.current < lowHPValue
+                        or (snap.current == lowHPValue and dist < lowHPDist) then
+                        lowHPBest, lowHPDist, lowHPValue = model, dist, snap.current
+                    end
+                end
+            end
+        end
+    end
+
+    if preferLowHP and lowHPBest then
+        return lowHPBest, lowHPDist
+    end
+    return nearest, nearestDist
+end
+
+local function scanSpawnedMobs()
+    addLog("== SPAWNED MOB SCAN v24 ==")
+    local models, folder = collectSpawnedMobModels()
+    if not folder then
+        addLog("Workspace.Scriptable.SpawnedMobs NOT FOUND")
+        return
+    end
+    addLog("folder=" .. folder:GetFullName()
+        .. " directChildren=" .. #folder:GetChildren()
+        .. " descendants=" .. #folder:GetDescendants()
+        .. " humanoidModels=" .. #models)
+
+    local h = hrp()
+    local rows = {}
+    for _, model in ipairs(models) do
+        local hum = getMobHumanoid(model)
+        local root = getMobRoot(model)
+        local snap = getMobHealthSnapshot(model)
+        if hum and root then
+            local dist = h and (root.Position - h.Position).Magnitude or math.huge
+            rows[#rows + 1] = {model = model, hum = hum, root = root, dist = dist, snap = snap}
+        end
+    end
+    table.sort(rows, function(a, b) return a.dist < b.dist end)
+
+    for i = 1, math.min(35, #rows) do
+        local row = rows[i]
+        local hpText = row.snap and string.format("%s/%s [%s]",
+            fmt(row.snap.current), fmt(row.snap.maximum), row.snap.isDisplay and "display" or "Humanoid fallback") or "unreadable"
+        addLog(string.format(
+            "#%d %s HP=%s Humanoid=%s/%s dist=%s root=%s path=%s",
+            i, row.model.Name, hpText,
+            fmt(row.hum.Health), fmt(row.hum.MaxHealth),
+            row.dist < math.huge and fmt(row.dist) or "?",
+            row.root.Name, row.model:GetFullName()))
+    end
+    if #rows == 0 then addLog("No mob models with Humanoid + BasePart root found") end
+end
+
+local function teleportToNearestSpawnedMob()
+    local model, dist = nearestSpawnedMob(10000)
+    if not model then
+        addLog("MOBS TP: no living spawned mobs found within 10,000 studs")
+        return false
+    end
+    local root, h = getMobRoot(model), hrp()
+    if not (root and h) then
+        addLog("MOBS TP: character root or mob root missing")
+        return false
+    end
+    h.Anchored = false
+    h.CFrame = CFrame.new(root.Position + Vector3.new(0, 0, 4))
+    h.CFrame = CFrame.lookAt(h.Position, root.Position)
+    addLog(string.format("MOBS TP: %s %s dist=%s", model.Name, mobHealthSummary(model), fmt(dist or 0)))
+    return true
+end
+
+local mobTestBusy = false
+local function testOneSpawnedMobHit()
+    if mobTestBusy then
+        addLog("MOBS TEST: already running")
+        return false
+    end
+    mobTestBusy = true
+
+    local ok, err = pcall(function()
+        local model, dist = nearestSpawnedMob(10000)
+        if not model then
+            addLog("MOBS TEST: no living spawned mob found")
+            return
+        end
+        local hum, root, h = getMobHumanoid(model), getMobRoot(model), hrp()
+        local ge, sf = getGenEvent(), getStatFunc()
+        if not (hum and root and h) then
+            addLog("MOBS TEST: missing Humanoid, BasePart root, or player root")
+            return
+        end
+        if not (ge and sf) then
+            addLog("MOBS TEST: GeneralEvent or StatFunction missing")
+            return
+        end
+
+        local before = getMobHealthSnapshot(model)
+        addLog(string.format("MOBS TEST TARGET: %s %s initialDist=%s",
+            model.Name, mobHealthSummary(model), fmt(dist or 0)))
+        if not before or not before.isDisplay then
+            addLog("MOBS TEST WARNING: no custom display-health source found; Humanoid.Health may not reflect the visible bar")
+            logMobHealthSources(model)
+        end
+
+        h.Anchored = false
+        h.CFrame = CFrame.new(root.Position + Vector3.new(0, 0, 4))
+        h.CFrame = CFrame.lookAt(h.Position, root.Position)
+        task.wait(0.2)
+        local liveDist = (h.Position - root.Position).Magnitude
+        if liveDist > 8 then
+            addLog("MOBS TEST ABORT: target still out of range dist=" .. fmt(liveDist))
+            return
+        end
+        if S.autoSword then pcall(equipBestSword) end
+
+        local attackOk, attackErr = pcall(function()
+            ge:FireServer("SpecialAction", {Request = "Click"})
+            ge:FireServer("SE", true)
+            ge:FireServer("HE", root)
+            sf:InvokeServer("Stat", "Sword")
+        end)
+        pcall(function() ge:FireServer("SE", false) end)
+        if not attackOk then
+            addLog("MOBS TEST REMOTE ERROR: " .. tostring(attackErr))
+            return
+        end
+
+        -- Allow the custom overhead health UI time to receive its update.
+        local after = nil
+        for _ = 1, 8 do
+            task.wait(0.2)
+            after = getMobHealthSnapshot(model)
+            if before and after and before.source == after.source
+                and after.current < before.current then
+                break
+            end
+            if not model.Parent then break end
+        end
+
+        if before and after and before.source == after.source and before.isDisplay and after.isDisplay then
+            local delta = math.max(0, before.current - after.current)
+            if delta > 0 then
+                addLog(string.format("MOBS TEST HIT REGISTERED: %s damage=%s displayedHP=%s->%s source=%s",
+                    model.Name, fmt(delta), fmt(before.current), fmt(after.current), after.source))
+            elseif after.current <= 0 then
+                addLog("MOBS TEST KILL CONFIRMED: " .. model.Name)
+            else
+                addLog(string.format("MOBS TEST DISPLAY HP UNCHANGED: %s %s", model.Name, mobHealthSummary(model)))
+            end
+        else
+            addLog("MOBS TEST INCONCLUSIVE: no stable custom display-health fraction was readable before and after hit")
+            addLog("MOBS TEST HUMANOID READ: " .. mobHealthSummary(model))
+            logMobHealthSources(model)
+        end
+
+        if not model.Parent or not hum.Parent then
+            addLog("MOBS TEST RESULT: target model or Humanoid removed")
+        else
+            addLog("MOBS TEST RESULT: " .. model.Name .. " " .. mobHealthSummary(model))
+        end
+    end)
+
+    mobTestBusy = false
+    if not ok then addLog("MOBS TEST ERROR: " .. tostring(err)) end
+    return ok
+end
+-- ============ AUTO SPAWNED-MOB GRINDER v24 ============
+-- Uses the combat sequence that the user's live test confirmed deals damage.
+-- It reads the custom displayed HP, not Humanoid.Health, to decide when a
+-- target is dead. Default target HP cap is 300 to avoid spending hours on
+-- high-HP crystals/boss-like mobs. Set Max HP to 0 to remove that cap.
+
+local mobGrindBusy = false
+
+local function setMobStatus(message)
+    if S.mobStatusLabel and S.mobStatusLabel.Parent then
+        S.mobStatusLabel.Text = tostring(message):sub(1, 66)
+    end
+end
+
+local function sendSpawnedMobAttack(model)
+    local ge, sf = getGenEvent(), getStatFunc()
+    local root, h = getMobRoot(model), hrp()
+    if not (ge and sf and root and h) then
+        return false, "missing GeneralEvent / StatFunction / root"
+    end
+
+    local distance = (h.Position - root.Position).Magnitude
+    if distance > 8 then
+        h.Anchored = false
+        h.CFrame = CFrame.new(root.Position + Vector3.new(0, 0, 4))
+        h.CFrame = CFrame.lookAt(h.Position, root.Position)
+        task.wait(0.2)
+        distance = (h.Position - root.Position).Magnitude
+    end
+    if distance > 8 then
+        return false, "target out of attack range: " .. fmt(distance)
+    end
+
+    -- Best sword is equipped once when Auto Mobs is enabled, not on every hit.
+    local attackOk, attackErr = pcall(function()
+        ge:FireServer("SpecialAction", {Request = "Click"})
+        ge:FireServer("SE", true)
+        ge:FireServer("HE", root)
+        sf:InvokeServer("Stat", "Sword")
+    end)
+    pcall(function() ge:FireServer("SE", false) end)
+
+    if not attackOk then
+        return false, tostring(attackErr)
+    end
+    return true
+end
+
+local function grindOneSpawnedMob(model)
+    if not (model and model.Parent) then return "gone" end
+
+    local hum = getMobHumanoid(model)
+    local root = getMobRoot(model)
+    local h = hrp()
+    local before = getMobHealthSnapshot(model)
+    if not (hum and root and h) then
+        addLog("AUTO MOBS: target missing Humanoid/root/player root")
+        return "skip"
+    end
+    if not (before and before.isDisplay) then
+        addLog("AUTO MOBS: skipped " .. model.Name .. " because displayed HP is unreadable")
+        return "skip"
+    end
+    if before.current <= 0 then return "killed" end
+
+    h.Anchored = false
+    h.CFrame = CFrame.new(root.Position + Vector3.new(0, 0, 4))
+    h.CFrame = CFrame.lookAt(h.Position, root.Position)
+    task.wait(0.2)
+
+    local hits, consecutiveMisses = 0, 0
+    local maxHits = math.max(1, math.floor(tonumber(S.mobMaxHitsPerTarget) or 80))
+    -- Each target starts at the user's requested base interval. v23 carried
+    -- an increased adaptive delay into later targets, so one missed swing on
+    -- one mob made every subsequent mob progressively slower.
+    local requestedDelay = math.max(0.5, tonumber(S.mobAttackInterval) or 0.75)
+    local baseDelay = requestedDelay
+    local effectiveDelay = baseDelay
+    S.mobAdaptiveDelay = baseDelay
+
+    local startHrp = hrp()
+    local startDist = startHrp and (startHrp.Position - root.Position).Magnitude or math.huge
+    addLog(string.format("AUTO MOBS: target %s HP=%s/%s dist=%s maxHits=%d",
+        model.Name, fmt(before.current), fmt(before.maximum),
+        startDist < math.huge and fmt(startDist) or "?", maxHits))
+    setMobStatus("Target: " .. model.Name .. " " .. fmt(before.current) .. "/" .. fmt(before.maximum))
+
+    while S.mobAuto and not S.kuramaAuto and not S.kuramaAutoJoin and not S.fruitAuto do
+        if not model.Parent or not hum.Parent then
+            addLog("AUTO MOBS: KILL CONFIRMED " .. model.Name .. " (model removed)")
+            return "killed"
+        end
+
+        local current = getMobHealthSnapshot(model)
+        if not (current and current.isDisplay) then
+            addLog("AUTO MOBS: stopped target " .. model.Name .. " because displayed HP became unreadable")
+            return "skip"
+        end
+        if current.current <= 0 then
+            addLog(string.format("AUTO MOBS: KILL CONFIRMED %s after %d hits (HP=0)", model.Name, hits))
+            return "killed"
+        end
+        if hits >= maxHits then
+            addLog(string.format("AUTO MOBS: skipping %s after maxHits=%d; remaining HP=%s/%s",
+                model.Name, maxHits, fmt(current.current), fmt(current.maximum)))
+            return "skip"
+        end
+
+        root = getMobRoot(model)
+        h = hrp()
+        if not (root and h) then
+            addLog("AUTO MOBS: target/player root disappeared")
+            return "skip"
+        end
+
+        local dist = (h.Position - root.Position).Magnitude
+        if dist > 8 then
+            h.Anchored = false
+            h.CFrame = CFrame.new(root.Position + Vector3.new(0, 0, 4))
+            h.CFrame = CFrame.lookAt(h.Position, root.Position)
+            task.wait(0.2)
+            dist = (h.Position - root.Position).Magnitude
+        end
+        if dist > 8 then
+            addLog("AUTO MOBS: could not get in range of " .. model.Name .. " dist=" .. fmt(dist))
+            return "skip"
+        end
+
+        local attackStarted = os.clock()
+        local hitBefore = current.current
+        local sent, reason = sendSpawnedMobAttack(model)
+        if not sent then
+            addLog("AUTO MOBS: attack failed on " .. model.Name .. " | " .. tostring(reason))
+            return "skip"
+        end
+        hits = hits + 1
+
+        -- Poll the same visible HP label used by the v21 diagnostic. A
+        -- successful remote call alone is not treated as a landed hit.
+        local after = current
+        for _ = 1, 8 do
+            task.wait(0.08)
+            if not S.mobAuto or S.kuramaAuto or S.fruitAuto then return "stopped" end
+            if not model.Parent or not hum.Parent then
+                addLog("AUTO MOBS: KILL CONFIRMED " .. model.Name .. " (model removed)")
+                return "killed"
+            end
+            after = getMobHealthSnapshot(model)
+            if not (after and after.isDisplay) then break end
+            if after.current < hitBefore or after.current <= 0 then break end
+        end
+
+        if not (after and after.isDisplay) then
+            addLog("AUTO MOBS: HP read failed after attack on " .. model.Name)
+            return "skip"
+        end
+
+        if after.current < hitBefore then
+            local damage = hitBefore - after.current
+            consecutiveMisses = 0
+
+            -- Recover toward the requested interval after every registered
+            -- hit. This prevents one temporary miss from slowing the whole run.
+            local previousDelay = effectiveDelay
+            effectiveDelay = math.max(baseDelay, effectiveDelay - 0.15)
+            S.mobAdaptiveDelay = effectiveDelay
+
+            if effectiveDelay < previousDelay then
+                addLog(string.format(
+                    "AUTO MOBS: pacing recovered %.2fs -> %.2fs after registered hit",
+                    previousDelay, effectiveDelay))
+            end
+
+            addLog(string.format("AUTO MOBS: HIT %s damage=%s HP=%s->%s (%d hits; interval %.2fs)",
+                model.Name, fmt(damage), fmt(hitBefore), fmt(after.current), hits, effectiveDelay))
+            setMobStatus(model.Name .. " HP " .. fmt(after.current) .. "/" .. fmt(after.maximum)
+                .. " | " .. string.format("%.2fs", effectiveDelay))
+            if after.current <= 0 then
+                addLog(string.format("AUTO MOBS: KILL CONFIRMED %s totalHits=%d", model.Name, hits))
+                return "killed"
+            end
+        else
+            consecutiveMisses = consecutiveMisses + 1
+
+            -- Ignore a single isolated miss. Only back off after two
+            -- consecutive misses, and use a small step rather than v23's
+            -- 35% jump. Five consecutive misses still skip the target.
+            if consecutiveMisses % 2 == 0 then
+                local previousDelay = effectiveDelay
+                effectiveDelay = math.min(1.35, effectiveDelay + 0.15)
+                S.mobAdaptiveDelay = effectiveDelay
+                addLog(string.format(
+                    "AUTO MOBS: %d consecutive misses; backing off %.2fs -> %.2fs",
+                    consecutiveMisses, previousDelay, effectiveDelay))
+            else
+                addLog(string.format(
+                    "AUTO MOBS: isolated miss on %s (%d/5); keeping %.2fs interval",
+                    model.Name, consecutiveMisses, effectiveDelay))
+            end
+
+            if consecutiveMisses >= 5 then
+                addLog("AUTO MOBS: skipping target after 5 unregistered hits: " .. model.Name)
+                return "skip"
+            end
+        end
+
+        local remainingDelay = effectiveDelay - (os.clock() - attackStarted)
+        if remainingDelay > 0 then task.wait(remainingDelay) end
+    end
+
+    return "stopped"
+end
+
+local function runMobGrindCycle()
+    if not S.mobAuto or S.kuramaAuto or S.fruitAuto then return end
+
+    local maxHealth = tonumber(S.mobMaxHealth) or 300
+    local nameFilter = tostring(S.mobNameFilter or "")
+    local target, distance = nearestSpawnedMob(
+        tonumber(S.mobMaxDistance) or 10000,
+        true,
+        maxHealth,
+        nameFilter,
+        S.mobSkippedTargets,
+        true -- prefer lowest displayed HP within 1,200 studs
+    )
+
+    if not target then
+        if os.clock() - (S.mobNoTargetLogAt or 0) >= 5 then
+            local capText = maxHealth > 0 and fmt(maxHealth) or "unlimited"
+            addLog("AUTO MOBS: no eligible living targets; maxHP=" .. capText
+                .. " filter=" .. (nameFilter ~= "" and nameFilter or "*")
+                .. " (waiting for mobs/respawns)")
+            S.mobNoTargetLogAt = os.clock()
+        end
+        setMobStatus("Waiting for eligible mobs...")
+        task.wait(1)
+        return
+    end
+
+    local result = grindOneSpawnedMob(target)
+    if result == "killed" then
+        S.mobSkippedTargets[target] = nil
+        setMobStatus("Killed: " .. target.Name .. " | finding next")
+        task.wait(0.25)
+    elseif result == "skip" then
+        S.mobSkippedTargets[target] = true
+        setMobStatus("Skipped: " .. target.Name .. " | finding next")
+        task.wait(0.25)
+    elseif result == "stopped" then
+        setMobStatus("Stopped")
+    else
+        task.wait(0.25)
+    end
+end
+
+task.spawn(function()
+    while true do
+        if S.mobAuto and not S.kuramaAuto and not S.kuramaAutoJoin and not S.fruitAuto and not mobGrindBusy then
+            mobGrindBusy = true
+            local ok, err = pcall(runMobGrindCycle)
+            mobGrindBusy = false
+            if not ok then
+                addLog("AUTO MOBS ERROR: " .. tostring(err))
+                S.mobAuto = false
+                if S.mobToggleSet then S.mobToggleSet(false) end
+                setMobStatus("Stopped: error")
+            end
+        else
+            task.wait(0.35)
+        end
+    end
+end)
+
+-- ============ END AUTO SPAWNED-MOB GRINDER ============
+
+-- ============ KURAMA PALM ROTATION CYCLE ============
+-- OG AFS only. This does not use AFS Remastered Auto Cast features.
+-- Equip the desired special manually with key 5 before enabling the cycle.
+-- The Palm Rotation cooldown default is a starting value, not a verified game constant.
+
+local function findKuramaBoss()
+    local arena = Workspace:FindFirstChild("BossArena")
+    if not arena then return nil end
+
+    for _, name in ipairs({"Broly Fox", "Kurama"}) do
+        local found = arena:FindFirstChild(name, true)
+        if found and found:IsA("Model") then return found end
+    end
+
+    for _, d in ipairs(arena:GetDescendants()) do
+        if d:IsA("Model") then
+            local low = d.Name:lower()
+            if low:find("kurama", 1, true) or low == "broly fox" then
+                return d
+            end
+        end
+    end
+    return nil
+end
+
+local function getKuramaRoot(model)
+    if not model then return nil end
+    local r = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
+    if r and r:IsA("BasePart") then return r end
+    return model:FindFirstChildWhichIsA("BasePart", true)
+end
+
+local function readKuramaHealth(model)
+    if not model then return nil end
+
+    local root = model:FindFirstChild("HumanoidRootPart")
+    local info = root and root:FindFirstChild("Info")
+    local frame = info and info:FindFirstChild("Frame")
+    local healthLabel = frame and frame:FindFirstChild("Health")
+    if healthLabel and (healthLabel:IsA("TextLabel") or healthLabel:IsA("TextButton")) then
+        local current, maximum = parseMobHealthFraction(healthLabel.Text)
+        if current and maximum then
+            return {current = current, maximum = maximum, source = healthLabel:GetFullName()}
+        end
+    end
+
+    -- Fallback: search visible-looking text values within this boss model.
+    for _, d in ipairs(model:GetDescendants()) do
+        if d:IsA("TextLabel") or d:IsA("TextButton") then
+            local current, maximum = parseMobHealthFraction(d.Text)
+            if current and maximum then
+                return {current = current, maximum = maximum, source = d:GetFullName()}
+            end
+        end
+    end
+
+    local hum = model:FindFirstChildOfClass("Humanoid")
+    if hum then
+        return {current = hum.Health, maximum = hum.MaxHealth, source = "Humanoid.Health fallback"}
+    end
+    return nil
+end
+
+local function getLocalHumanoid()
+    local char = LP.Character
+    return char and char:FindFirstChildOfClass("Humanoid")
+end
+
+local function readLocalHealth()
+    local hum = getLocalHumanoid()
+    if not hum then return nil, nil end
+    return hum.Health, hum.MaxHealth
+end
+
+local function kuramaSetStatus(message)
+    S.kuramaState = tostring(message or S.kuramaState)
+    if S.kuramaStatusLabel and S.kuramaStatusLabel.Parent then
+        S.kuramaStatusLabel.Text = tostring(message)
+    end
+end
+
+local function kuramaSetPhase(phase, message)
+    S.kuramaPhase = phase
+    if message then kuramaSetStatus(message) end
+end
+
+local function formatDuration(seconds)
+    seconds = math.max(0, math.floor(tonumber(seconds) or 0))
+    local h = math.floor(seconds / 3600)
+    local m = math.floor((seconds % 3600) / 60)
+    local sec = seconds % 60
+    if h > 0 then return string.format("%dh %02dm", h, m) end
+    return string.format("%dm %02ds", m, sec)
+end
+
+local function kuramaStatsUpdateUI()
+    local labels = S.kuramaStatsLabels
+    if not labels then return end
+    local elapsed = os.clock() - (KS.sessionStartedAt or os.clock())
+    local avgDamage = KS.successfulCasts > 0 and (KS.totalBossDamage / KS.successfulCasts) or 0
+    local avgAttemptDamage = KS.totalCasts > 0 and (KS.totalBossDamage / KS.totalCasts) or 0
+    local avgRound = KS.completedRounds > 0 and (KS.totalRoundSeconds / KS.completedRounds) or 0
+    local castRate = KS.totalCasts > 0 and (KS.successfulCasts / KS.totalCasts * 100) or 0
+    local values = {
+        kills = "Kills: " .. tostring(KS.kills),
+        damage = "Boss damage: " .. fmt(KS.totalBossDamage),
+        avgDamage = "Avg successful hit: " .. fmt(avgDamage),
+        casts = string.format("Casts: %d | hit %d | miss %d", KS.totalCasts, KS.successfulCasts, KS.unsuccessfulCasts),
+        hitRate = string.format("Hit confirmation: %.1f%%", castRate),
+        avgTime = "Avg boss time: " .. formatDuration(avgRound),
+        hpLost = "Player HP lost: " .. fmt(KS.totalPlayerHPLost),
+        runtime = "Session: " .. formatDuration(elapsed),
+        state = "Controller: " .. tostring(S.kuramaPhase or "OFF") .. " | CD: " .. tostring(KS.lastCooldownSource or "unknown"),
+        avgAttempt = "Avg damage/attempt: " .. fmt(avgAttemptDamage),
+        lastRound = "Last round damage: " .. fmt(KS.lastRoundDamage or 0),
+    }
+    for key, value in pairs(values) do
+        local item = labels[key]
+        if item and item.Parent then item.Text = value end
+    end
+end
+
+local kuramaStatsFinishFight
+
+local function kuramaStatsBeginFight(boss, hp)
+    if KS.currentFightStartedAt > 0 and KS.lastBossRef == boss then return end
+    if KS.currentFightStartedAt > 0 and KS.lastBossRef ~= boss then
+        addLog("KURAMA STATS: previous boss instance replaced without explicit zero-HP confirmation")
+        if kuramaStatsFinishFight then
+            kuramaStatsFinishFight("boss instance replaced", false, KS.currentFightLastBossHP)
+        end
+    end
+    KS.currentFightStartedAt = os.clock()
+    KS.currentFightStartHP = hp and hp.current or nil
+    KS.currentFightLastPlayerHP = select(1, readLocalHealth())
+    KS.currentFightPlayerHPLost = 0
+    KS.currentFightDamage = 0
+    KS.currentFightCasts = 0
+    KS.currentFightLastBossHP = hp and hp.current or nil
+    KS.lastBossRef = boss
+    addLog("KURAMA STATS: tracking new boss round")
+end
+
+local function kuramaStatsRecordCast(damage, readable, resultingBossHP)
+    KS.totalCasts = KS.totalCasts + 1
+    KS.currentFightCasts = KS.currentFightCasts + 1
+    if type(resultingBossHP) == "number" then
+        KS.currentFightLastBossHP = resultingBossHP
+    end
+    if readable and type(damage) == "number" and damage > 0 then
+        KS.successfulCasts = KS.successfulCasts + 1
+        KS.totalBossDamage = KS.totalBossDamage + damage
+        KS.currentFightDamage = KS.currentFightDamage + damage
+        KS.lastDamage = damage
+    else
+        KS.unsuccessfulCasts = KS.unsuccessfulCasts + 1
+    end
+    kuramaStatsUpdateUI()
+end
+
+local function kuramaStatsSamplePlayerHP(hp)
+    hp = hp or select(1, readLocalHealth())
+    if type(hp) ~= "number" then return end
+    local last = KS.currentFightLastPlayerHP
+    if last and hp < last then
+        local loss = last - hp
+        KS.totalPlayerHPLost = KS.totalPlayerHPLost + loss
+        KS.currentFightPlayerHPLost = KS.currentFightPlayerHPLost + loss
+    end
+    KS.currentFightLastPlayerHP = hp
+    kuramaStatsUpdateUI()
+end
+
+kuramaStatsFinishFight = function(reason, confirmedKill, finalBossHP)
+    if KS.currentFightStartedAt <= 0 then return end
+    local duration = os.clock() - KS.currentFightStartedAt
+    local observedFinalHP = type(finalBossHP) == "number" and finalBossHP or KS.currentFightLastBossHP
+    if type(KS.currentFightStartHP) == "number" and type(observedFinalHP) == "number" then
+        local observedDrop = math.max(0, KS.currentFightStartHP - observedFinalHP)
+        if observedDrop > KS.currentFightDamage then
+            local backfill = observedDrop - KS.currentFightDamage
+            KS.currentFightDamage = observedDrop
+            KS.totalBossDamage = KS.totalBossDamage + backfill
+            addLog(string.format("KURAMA STATS: backfilled %.2f boss damage from round-start/final HP snapshots", backfill))
+        end
+    end
+    KS.completedRounds = KS.completedRounds + 1
+    KS.totalRoundSeconds = KS.totalRoundSeconds + duration
+    KS.lastRoundDamage = KS.currentFightDamage
+    KS.lastRoundSeconds = duration
+    if confirmedKill then KS.kills = KS.kills + 1 end
+    addLog(string.format(
+        "KURAMA STATS ROUND: result=%s duration=%s bossDamage=%s casts=%d playerHPLost=%s",
+        confirmedKill and "KILL" or "ROUND ENDED", formatDuration(duration),
+        fmt(KS.currentFightDamage), KS.currentFightCasts, fmt(KS.currentFightPlayerHPLost)
+    ))
+    KS.currentFightStartedAt = 0
+    KS.currentFightStartHP = nil
+    KS.currentFightLastPlayerHP = nil
+    KS.currentFightPlayerHPLost = 0
+    KS.currentFightDamage = 0
+    KS.currentFightCasts = 0
+    KS.currentFightLastBossHP = nil
+    KS.lastBossRef = nil
+    kuramaStatsUpdateUI()
+end
+
+local function kuramaStatsReset()
+    KS.sessionStartedAt = os.clock()
+    KS.kills, KS.totalBossDamage, KS.totalCasts = 0, 0, 0
+    KS.successfulCasts, KS.unsuccessfulCasts = 0, 0
+    KS.completedRounds, KS.totalRoundSeconds = 0, 0
+    KS.totalPlayerHPLost = 0
+    KS.currentFightStartedAt = 0
+    KS.currentFightStartHP = nil
+    KS.currentFightLastPlayerHP = nil
+    KS.currentFightPlayerHPLost = 0
+    KS.currentFightDamage = 0
+    KS.currentFightCasts = 0
+    KS.currentFightLastBossHP = nil
+    KS.lastRoundDamage = 0
+    KS.lastRoundSeconds = 0
+    KS.lastBossRef = nil
+    KS.lastDamage = 0
+    addLog("KURAMA STATS: session counters reset")
+    kuramaStatsUpdateUI()
+end
+
+local function getCooldownTextSeconds(text, allowBareNumber)
+    local value = tostring(text or ""):lower():gsub(",", " ")
+    local mm, ss = value:match("(%d+)%s*:%s*(%d%d)")
+    if mm and ss then
+        local total = tonumber(mm) * 60 + tonumber(ss)
+        if total >= 0 and total <= 300 then return total end
+    end
+    local withSuffix = value:match("([%d%.]+)%s*s%f[%A]") or value:match("([%d%.]+)%s*sec")
+    local n = tonumber(withSuffix)
+    if n and n >= 0 and n <= 300 then return n end
+    if allowBareNumber then
+        n = tonumber(value:match("^%s*(%d+%.?%d*)%s*$"))
+        if n and n >= 0 and n <= 300 then return n end
+    end
+    return nil
+end
+
+local function getGuiContext(inst)
+    local pieces = {}
+    local node = inst
+    for _ = 1, 7 do
+        if not node then break end
+        pieces[#pieces + 1] = tostring(node.Name or "")
+        if node:IsA("TextLabel") or node:IsA("TextButton") or node:IsA("TextBox") then
+            pieces[#pieces + 1] = tostring(node.Text or "")
+        end
+        node = node.Parent
+    end
+    return table.concat(pieces, " "):lower()
+end
+
+-- Inspect the actual OG AFS PlayerGui for a Palm Rotation cooldown label/value.
+-- The detector is conservative: it only trusts a visible UI element whose own
+-- text/ancestry identifies Palm Rotation or a cooldown under the special UI.
+local function scanPalmRotationCooldownUI(logDetails)
+    local pg = LP:FindFirstChild("PlayerGui")
+    if not pg then return nil end
+
+    local roots, rootNames = {}, {}
+    local function normalizePowerName(value)
+        return tostring(value or ""):lower():gsub("[%[%]]", ""):gsub("%s+", " "):match("^%s*(.-)%s*$")
+    end
+    local function isVisible(inst)
+        local node = inst
+        while node and node ~= pg do
+            if node:IsA("GuiObject") and not node.Visible then return false end
+            if node:IsA("LayerCollector") and not node.Enabled then return false end
+            node = node.Parent
+        end
+        return true
+    end
+
+    -- Identify the two exact UI entries that name Palm Rotation. Do not use a
+    -- broad ancestry search for the word "palm": Air Palm is a different skill.
+    for _, d in ipairs(pg:GetDescendants()) do
+        if (d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox"))
+            and normalizePowerName(d.Text) == "palm rotation" then
+            local root = d.Parent
+            if root and root ~= pg then
+                roots[root] = true
+                rootNames[#rootNames + 1] = root:GetFullName()
+            end
+        end
+    end
+
+    local best, diagnostics, timerCount = nil, {}, 0
+    local function hasTimerPath(node, root)
+        local cursor = node
+        while cursor and cursor ~= root do
+            local name = tostring(cursor.Name or ""):lower()
+            if name:find("cooldown", 1, true) or name:find("cool_down", 1, true)
+                or name:find("timer", 1, true) or name:find("remaining", 1, true)
+                or name == "cd" then
+                return true
+            end
+            cursor = cursor.Parent
+        end
+        return false
+    end
+
+    for root in pairs(roots) do
+        for _, d in ipairs(root:GetDescendants()) do
+            if isVisible(d) and hasTimerPath(d, root) then
+                local isText = d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox")
+                local valueObject = d:IsA("ValueBase")
+                local text = isText and tostring(d.Text or "") or ""
+                local lowerText = text:lower()
+                local saysNotReady = lowerText:find("not ready", 1, true) ~= nil
+                local saysReady = not saysNotReady and (
+                    lowerText:find("ready", 1, true) ~= nil
+                    or lowerText:find("available", 1, true) ~= nil
+                )
+                local remaining = nil
+
+                if isText then
+                    remaining = getCooldownTextSeconds(text, true)
+                elseif valueObject and type(d.Value) == "number" and d.Value >= 0 and d.Value <= 300 then
+                    remaining = d.Value
+                end
+
+                if isText or valueObject then
+                    timerCount = timerCount + 1
+                    if #diagnostics < 20 then
+                        diagnostics[#diagnostics + 1] = string.format(
+                            "%s text=%s value=%s",
+                            d:GetFullName(), text:sub(1, 55),
+                            valueObject and tostring(d.Value) or "-"
+                        )
+                    end
+                end
+
+                if saysReady then
+                    best = {ready = true, remaining = 0, source = d:GetFullName(), text = text}
+                elseif remaining ~= nil and (not best or not best.ready) then
+                    if not best or best.remaining == nil or remaining < best.remaining then
+                        best = {
+                            ready = remaining <= 0.05,
+                            remaining = remaining,
+                            source = d:GetFullName(),
+                            text = isText and text or tostring(d.Value),
+                        }
+                    end
+                end
+            end
+        end
+    end
+
+    if logDetails then
+        addLog(string.format(
+            "KURAMA COOLDOWN SCAN: exact Palm Rotation roots=%d timer nodes=%d",
+            #rootNames, timerCount
+        ))
+        for _, name in ipairs(rootNames) do
+            if #diagnostics < 20 then diagnostics[#diagnostics + 1] = "Palm root: " .. name end
+        end
+        if #diagnostics == 0 then
+            addLog("KURAMA COOLDOWN SCAN: no timer-specific descendants found; generic Ready labels ignored")
+        else
+            for _, line in ipairs(diagnostics) do addLog("  " .. line) end
+        end
+        if best then
+            addLog(string.format(
+                "KURAMA COOLDOWN SCAN RESULT: ready=%s remaining=%s source=%s text=%s",
+                tostring(best.ready), best.remaining ~= nil and tostring(best.remaining) or "unreadable",
+                tostring(best.source), tostring(best.text):sub(1, 70)
+            ))
+        else
+            addLog("KURAMA COOLDOWN SCAN RESULT: no trustworthy Palm Rotation timer")
+        end
+    end
+    return best
+end
+
+local function getKuramaCooldownPlan()
+    local fallback = math.max(1, math.min(120, tonumber(S.kuramaCooldown) or 12))
+    if S.kuramaCooldownAuto then
+        local ui = scanPalmRotationCooldownUI(false)
+        if ui and ui.ready then
+            KS.lastCooldownSource = "fallback minimum lockout"
+            KS.lastCooldownSeconds = fallback
+            addLog(string.format(
+                "KURAMA COOLDOWN GUARD: pre-cast Ready signal ignored; enforcing %.2fs after X",
+                fallback
+            ))
+            return fallback, "fallback-guarded"
+        elseif ui and ui.remaining ~= nil and ui.remaining > fallback then
+            KS.lastCooldownSource = "Palm Rotation timer (extended)"
+            KS.lastCooldownSeconds = ui.remaining
+            addLog(string.format(
+                "KURAMA COOLDOWN: exact Palm Rotation timer reports %.2fs; fallback minimum is %.2fs",
+                ui.remaining, fallback
+            ))
+            return ui.remaining, "ui"
+        elseif ui and ui.remaining ~= nil then
+            KS.lastCooldownSource = "fallback minimum lockout"
+            KS.lastCooldownSeconds = fallback
+            addLog(string.format(
+                "KURAMA COOLDOWN GUARD: UI estimate %.2fs is below the %.2fs minimum; enforcing fallback",
+                ui.remaining, fallback
+            ))
+            return fallback, "fallback-guarded"
+        end
+    end
+    KS.lastCooldownSource = "configured fallback"
+    KS.lastCooldownSeconds = fallback
+    addLog(string.format("KURAMA COOLDOWN: no trustworthy Palm timer; enforcing %.2fs fallback", fallback))
+    return fallback, "fallback"
+end
+
+local function inspectEquippedSpecialPowers()
+    addLog("== EQUIPPED SPECIAL / POWER INSPECTION ==")
+    local data = getPlayerData()
+    local powers = data and data.Powers
+    if type(powers) == "table" then
+        for _, key in ipairs({"E", "R", "Q", "F"}) do
+            addLog("POWER " .. key .. " ID=" .. tostring(powers[key]))
+        end
+    else
+        addLog("POWER IDS unavailable in PlayerDataClient.Data.Powers")
+    end
+    local pg = LP:FindFirstChild("PlayerGui")
+    local found, count = {}, 0
+    if pg then
+        for _, d in ipairs(pg:GetDescendants()) do
+            if d:IsA("TextLabel") or d:IsA("TextButton") then
+                local txt = tostring(d.Text or "")
+                local low = txt:lower()
+                if low:find("palm rotation", 1, true) or low:find("special", 1, true)
+                    or low:find("cooldown", 1, true) or low:find("ability", 1, true) then
+                    count = count + 1
+                    if #found < 25 then found[#found + 1] = d:GetFullName() .. " | " .. txt:sub(1, 90) end
+                end
+            end
+        end
+    end
+    addLog("SPECIAL UI candidates=" .. tostring(count))
+    for _, line in ipairs(found) do addLog("  " .. line) end
+    addLog("No unknown power was activated; this is inspection only.")
+end
+
+local function tapExecutorKey(keyCode, keyName)
+    -- Avoid typing X/5 into an active panel input field.
+    local focusedBox = UserInputService:GetFocusedTextBox()
+    if focusedBox then
+        return false, "a TextBox is focused; press Enter or click outside the field first"
+    end
+
+    -- Delta and other executors commonly expose these input functions.
+    if type(keypress) == "function" and type(keyrelease) == "function" then
+        local downOK, downErr = pcall(keypress, keyCode)
+        task.wait(0.06)
+        local upOK, upErr = pcall(keyrelease, keyCode)
+        if downOK and upOK then
+            return true, "keypress/keyrelease"
+        end
+        addLog("KURAMA INPUT: keypress/keyrelease failed: " .. tostring(downErr or upErr))
+    end
+
+    if type(keytap) == "function" then
+        local ok, err = pcall(keytap, keyCode)
+        if ok then return true, "keytap" end
+        addLog("KURAMA INPUT: keytap failed: " .. tostring(err))
+    end
+
+    -- Last fallback. Some clients permit VirtualInputManager key events; others reject them.
+    local okService, vim = pcall(function()
+        return game:GetService("VirtualInputManager")
+    end)
+    if okService and vim then
+        local enumKey = Enum.KeyCode.Five
+        if keyName == "X" then
+            enumKey = Enum.KeyCode.X
+        elseif keyName == "E" then
+            enumKey = Enum.KeyCode.E
+        elseif keyName == "R" then
+            enumKey = Enum.KeyCode.R
+        elseif keyName == "F" then
+            enumKey = Enum.KeyCode.F
+        end
+        local ok, err = pcall(function()
+            vim:SendKeyEvent(true, enumKey, false, game)
+            task.wait(0.06)
+            vim:SendKeyEvent(false, enumKey, false, game)
+        end)
+        if ok then return true, "VirtualInputManager" end
+        addLog("KURAMA INPUT: VirtualInputManager failed: " .. tostring(err))
+    end
+
+    return false, "no supported key-input API"
+end
+
+-- Restored attack-position helper from the previously working v25 cycle.
+-- v28 accidentally removed this function while replacing the cooldown movement,
+-- leaving runKuramaCycle calling a nil global/local and stopping before X.
+local function moveToKuramaAttackPosition(model)
+    local bossRoot = getKuramaRoot(model)
+    local playerRoot = hrp()
+    if not (bossRoot and playerRoot and bossRoot.Parent and playerRoot.Parent) then
+        addLog("KURAMA ATTACK POSITION ERROR: boss root or player root missing")
+        return false
+    end
+
+    -- Use the same close-range position that the earlier Palm Rotation cycle used.
+    -- The four-corner evasion starts immediately after the cast and HP check.
+    local target = bossRoot.Position + Vector3.new(0, 2.5, 6)
+    local ok, err = pcall(function()
+        playerRoot.Anchored = false
+        playerRoot.CFrame = CFrame.lookAt(target, bossRoot.Position)
+        playerRoot.AssemblyLinearVelocity = Vector3.zero
+        playerRoot.AssemblyAngularVelocity = Vector3.zero
+    end)
+    if not ok then
+        addLog("KURAMA ATTACK POSITION ERROR: " .. tostring(err))
+        return false
+    end
+
+    task.wait(0.25)
+    local currentRoot = hrp()
+    if not (currentRoot and bossRoot.Parent) then
+        addLog("KURAMA ATTACK POSITION ERROR: character or boss disappeared after positioning")
+        return false
+    end
+
+    local distance = (currentRoot.Position - bossRoot.Position).Magnitude
+    addLog(string.format("KURAMA ATTACK POSITION: moved within %.1f studs; facing boss", distance))
+    return true
+end
+
+-- Four-corner teleport evasion. The previous close orbit kept the player only
+-- a few studs from Kurama. This version teleports to four distant ground positions
+-- around the boss and changes corners at a configurable interval.
+local kuramaDodgeHumanoid = nil
+local kuramaCornerIndex = 1
+local kuramaCornerDirection = 1
+local kuramaNextCornerAt = 0
+local kuramaLastCornerTPAt = 0
+-- Snapshot the boss position once when cooldown evasion starts. The four escape
+-- points remain fixed for that cooldown instead of chasing Kurama as he follows.
+local kuramaDodgeOrigin = nil
+local kuramaLastResolveLogAt = 0
+
+local KURAMA_CORNERS = {
+    {x =  1, z =  1, name = "Corner A"},
+    {x = -1, z =  1, name = "Corner B"},
+    {x = -1, z = -1, name = "Corner C"},
+    {x =  1, z = -1, name = "Corner D"},
+}
+
+local function stopKuramaEvasion()
+    local hum = kuramaDodgeHumanoid
+    if hum and hum.Parent then
+        pcall(function() hum:Move(Vector3.zero, false) end)
+    end
+    local root = hrp()
+    if root then
+        pcall(function() root.Anchored = false end)
+    end
+    kuramaDodgeHumanoid = nil
+    kuramaDodgeOrigin = nil
+end
+
+local function kuramaGroundAt(x, z, bossRoot, bossModel, playerRoot, hum)
+    local character = LP.Character
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.IgnoreWater = true
+
+    local exclusions = {character, bossModel}
+    local originY = math.max(bossRoot.Position.Y, playerRoot.Position.Y) + 1400
+    local origin = Vector3.new(x, originY, z)
+    local rootClearance = 3.5
+    if hum and playerRoot then
+        rootClearance = math.max(3, hum.HipHeight + playerRoot.Size.Y * 0.5)
+    end
+
+    for attempt = 1, 20 do
+        params.FilterDescendantsInstances = exclusions
+        local result = Workspace:Raycast(origin, Vector3.new(0, -3200, 0), params)
+        if not result then break end
+
+        local inst = result.Instance
+        local name = inst and tostring(inst.Name):lower() or ""
+        local materialName = tostring(result.Material):lower()
+        local normalY = result.Normal and result.Normal.Y or 0
+        local heightDelta = result.Position.Y - bossRoot.Position.Y
+        local isNamedUnsafe = name:find("wall", 1, true)
+            or name:find("seafloor", 1, true)
+            or name:find("sea floor", 1, true)
+            or name:find("ocean", 1, true)
+            or name:find("void", 1, true)
+        local isWater = materialName:find("water", 1, true) ~= nil
+        local canCollide = true
+        if inst and inst:IsA("BasePart") then
+            canCollide = inst.CanCollide
+        end
+        local valid = inst ~= nil
+            and not isNamedUnsafe
+            and not isWater
+            and normalY >= 0.78
+            and math.abs(heightDelta) <= 150
+            and canCollide
+
+        if valid then
+            return result.Position.Y + rootClearance,
+                string.format("validated-floor:%s normalY=%.2f deltaY=%.1f", inst.Name, normalY, heightDelta)
+        end
+
+        -- A Terrain hit may represent the sea floor itself. Excluding Terrain
+        -- would hide all other terrain, so fail this candidate instead.
+        if inst == Workspace.Terrain then
+            return nil, string.format("rejected-terrain:%s normalY=%.2f deltaY=%.1f", materialName, normalY, heightDelta)
+        end
+        if inst then
+            exclusions[#exclusions + 1] = inst
+        else
+            break
+        end
+    end
+
+    return nil, "no validated floor within arena height band"
+end
+
+local function kuramaEffectiveCornerOffset()
+    local requested = tonumber(S.kuramaCornerOffset) or 500
+    local effective = math.max(500, math.min(2000, requested))
+    if requested < 500 and not S.kuramaOffsetClampLogged then
+        addLog(string.format(
+            "KURAMA CONFIG: corner offset %.0f too small; enforcing 500 studs per axis",
+            requested
+        ))
+        S.kuramaOffsetClampLogged = true
+    elseif requested >= 500 then
+        S.kuramaOffsetClampLogged = false
+    end
+    return effective
+end
+
+local function kuramaNextCornerIndex()
+    local index = kuramaCornerIndex
+    if kuramaCornerDirection < 0 then index = 5 - index end
+    kuramaCornerIndex = kuramaCornerIndex + 1
+    if kuramaCornerIndex > 4 then
+        kuramaCornerIndex = 1
+        kuramaCornerDirection = -kuramaCornerDirection
+        addLog("KURAMA DODGE: completed four-corner route; reversing order")
+    end
+    return index
+end
+
+local function kuramaHorizontalDistance(a, b)
+    return (Vector3.new(a.X, 0, a.Z) - Vector3.new(b.X, 0, b.Z)).Magnitude
+end
+
+local kuramaUnsafeCornerUntil = {}
+
+local function teleportToKuramaCorner(model)
+    if not model or not model.Parent or not getKuramaRoot(model) then
+        model = findKuramaBoss() or model
+    end
+    local liveBoss = findKuramaBoss() or model
+    local bossRoot = getKuramaRoot(liveBoss)
+    local character = LP.Character
+    local playerRoot = hrp()
+    local hum = character and character:FindFirstChildOfClass("Humanoid")
+    if hum and hum.Health > 0 then kuramaDodgeHumanoid = hum end
+    hum = kuramaDodgeHumanoid
+    if not (bossRoot and playerRoot and hum and hum.Parent and hum.Health > 0) then
+        return false, nil
+    end
+
+    local baseOffset = kuramaEffectiveCornerOffset()
+    local minDistance = math.max(300, math.min(1800, tonumber(S.kuramaMinDistance) or 500))
+    local origin = kuramaDodgeOrigin or bossRoot.Position
+    local now = os.clock()
+    local reasons = {}
+
+    -- Evaluate all four corners before moving. Unsafe/no-floor corners are
+    -- skipped; an invalid landing is never treated as a successful escape.
+    for attempt = 1, 4 do
+        local index = kuramaNextCornerIndex()
+        local corner = KURAMA_CORNERS[index]
+        if (kuramaUnsafeCornerUntil[index] or 0) > now then
+            reasons[#reasons + 1] = corner.name .. ": temporarily blacklisted"
+        else
+            local chosen = nil
+            local offsets = {baseOffset, math.min(2000, baseOffset * 1.25), math.min(2000, baseOffset * 1.5)}
+            for _, offset in ipairs(offsets) do
+                local x = origin.X + corner.x * offset
+                local z = origin.Z + corner.z * offset
+                local groundY, groundSource = kuramaGroundAt(x, z, bossRoot, liveBoss, playerRoot, hum)
+                if groundY then
+                    local target = Vector3.new(x, groundY, z)
+                    local plannedDistance = kuramaHorizontalDistance(target, bossRoot.Position)
+                    if plannedDistance >= minDistance + 60 then
+                        chosen = {
+                            target = target,
+                            offset = offset,
+                            ground = groundSource,
+                            plannedDistance = plannedDistance,
+                            corner = corner,
+                            index = index,
+                        }
+                        break
+                    else
+                        reasons[#reasons + 1] = string.format("%s: planned distance %.1f < %.1f", corner.name, plannedDistance, minDistance + 60)
+                    end
+                else
+                    reasons[#reasons + 1] = corner.name .. ": " .. tostring(groundSource)
+                end
+            end
+
+            if chosen then
+                local target = chosen.target
+                local moved, moveErr = pcall(function()
+                    playerRoot.Anchored = false
+                    hum:Move(Vector3.zero, false)
+                    playerRoot.CFrame = CFrame.lookAt(target, target + Vector3.new(chosen.corner.x, 0, chosen.corner.z))
+                    playerRoot.AssemblyLinearVelocity = Vector3.zero
+                    playerRoot.AssemblyAngularVelocity = Vector3.zero
+                end)
+                if moved then
+                    kuramaLastCornerTPAt = os.clock()
+                    task.wait(0.12)
+                    local actualRoot = hrp()
+                    local refreshedBoss = findKuramaBoss() or liveBoss
+                    local refreshedBossRoot = getKuramaRoot(refreshedBoss)
+                    if actualRoot and refreshedBossRoot then
+                        local actualDistance = kuramaHorizontalDistance(actualRoot.Position, refreshedBossRoot.Position)
+                        local snapError = (actualRoot.Position - target).Magnitude
+                        addLog(string.format(
+                            "KURAMA DODGE TP: %s planned=(%.0f,%.0f,%.0f) actual=(%.0f,%.0f,%.0f) snapError=%.1f distance=%.1f offset=%d ground=%s",
+                            chosen.corner.name,
+                            target.X, target.Y, target.Z,
+                            actualRoot.Position.X, actualRoot.Position.Y, actualRoot.Position.Z,
+                            snapError, actualDistance, chosen.offset, chosen.ground
+                        ))
+                        if snapError > 35 or actualDistance < minDistance then
+                            kuramaUnsafeCornerUntil[chosen.index] = os.clock() + 5
+                            addLog(string.format(
+                                "KURAMA DODGE REJECTED: %s landing invalid (snapError=%.1f, liveDistance=%.1f, minimum=%.1f); trying another corner",
+                                chosen.corner.name, snapError, actualDistance, minDistance
+                            ))
+                            -- Try remaining candidate corners immediately.
+                        else
+                            kuramaNextCornerAt = os.clock() + math.max(0.75, math.min(8, tonumber(S.kuramaCornerInterval) or 1.25))
+                            return true, actualDistance
+                        end
+                    else
+                        kuramaUnsafeCornerUntil[chosen.index] = os.clock() + 2
+                        reasons[#reasons + 1] = chosen.corner.name .. ": references lost after landing"
+                    end
+                else
+                    kuramaUnsafeCornerUntil[chosen.index] = os.clock() + 5
+                    reasons[#reasons + 1] = chosen.corner.name .. ": teleport error " .. tostring(moveErr)
+                end
+            end
+        end
+    end
+
+    kuramaNextCornerAt = os.clock() + 0.45
+    addLog("KURAMA DODGE: no validated safe corner available; will rescan shortly | " .. table.concat(reasons, " ; "))
+    return false, nil
+end
+
+local function startKuramaDodge(model)
+    local bossRoot = getKuramaRoot(model)
+    local playerRoot = hrp()
+    local character = LP.Character
+    local hum = character and character:FindFirstChildOfClass("Humanoid")
+    if not (bossRoot and playerRoot and hum and hum.Health > 0) then
+        addLog("KURAMA DODGE ERROR: player root, Humanoid, or boss root missing")
+        return false
+    end
+
+    stopKuramaEvasion()
+    playerRoot.Anchored = false
+    kuramaDodgeHumanoid = hum
+    kuramaDodgeOrigin = bossRoot.Position
+    kuramaCornerIndex = 1
+    kuramaCornerDirection = 1
+    kuramaNextCornerAt = 0
+    kuramaLastCornerTPAt = 0
+    kuramaLastResolveLogAt = 0
+    kuramaUnsafeCornerUntil = {}
+
+    local offset = kuramaEffectiveCornerOffset()
+    local diagonal = math.sqrt(2) * offset
+    local interval = math.max(0.75, math.min(8, tonumber(S.kuramaCornerInterval) or 1.25))
+    addLog(string.format(
+        "KURAMA DODGE: validated escape started; origin=(%.0f,%.0f,%.0f) offset=%d per axis; planned diagonal=%.1f; min live distance=%.1f; switch every %.2fs",
+        kuramaDodgeOrigin.X, kuramaDodgeOrigin.Y, kuramaDodgeOrigin.Z, offset, diagonal,
+        tonumber(S.kuramaMinDistance) or 500, interval
+    ))
+
+    local ok = teleportToKuramaCorner(model)
+    if not ok then
+        -- Keep the controller alive. It will retry validated destinations during
+        -- the cooldown instead of disarming the complete repeat-run controller.
+        addLog("KURAMA DODGE: initial corner unavailable; keeping cooldown controller armed for retry")
+    end
+    return true
+end
+
+local function updateKuramaDodge(model)
+    local latestBoss = findKuramaBoss()
+    if latestBoss and (not model or not model.Parent or not getKuramaRoot(model)) then
+        if latestBoss ~= model then addLog("KURAMA DODGE: refreshed boss model reference -> " .. latestBoss:GetFullName()) end
+        model = latestBoss
+    elseif latestBoss and latestBoss ~= model then
+        model = latestBoss
+    end
+
+    local bossRoot = getKuramaRoot(model)
+    local playerRoot = hrp()
+    local character = LP.Character
+    local currentHum = character and character:FindFirstChildOfClass("Humanoid")
+    if currentHum and currentHum.Health > 0 then
+        if currentHum ~= kuramaDodgeHumanoid then
+            addLog("KURAMA DODGE: refreshed player Humanoid reference")
+            kuramaDodgeHumanoid = currentHum
+        end
+    elseif currentHum and currentHum.Health <= 0 then
+        return false, nil, model
+    end
+    local hum = kuramaDodgeHumanoid
+    if not (bossRoot and playerRoot and hum and hum.Parent and hum.Health > 0) then
+        if os.clock() - (kuramaLastResolveLogAt or 0) >= 2 then
+            kuramaLastResolveLogAt = os.clock()
+            addLog("KURAMA DODGE: temporary character/boss reference gap; retrying")
+        end
+        return nil, nil, model
+    end
+
+    playerRoot.Anchored = false
+    local distance = kuramaHorizontalDistance(playerRoot.Position, bossRoot.Position)
+    local minDistance = math.max(300, math.min(1800, tonumber(S.kuramaMinDistance) or 500))
+    local sinceLastTP = os.clock() - (kuramaLastCornerTPAt or 0)
+
+    if distance < minDistance and sinceLastTP >= 0.25 then
+        addLog(string.format("KURAMA DODGE: live distance %.1f < %.1f; urgent validated escape", distance, minDistance))
+        local ok, newDistance = teleportToKuramaCorner(model)
+        if not ok then return nil, distance, model end
+        return true, newDistance, model
+    end
+
+    if os.clock() >= kuramaNextCornerAt then
+        local ok, newDistance = teleportToKuramaCorner(model)
+        if not ok then return nil, distance, model end
+        return true, newDistance, model
+    end
+    return true, distance, model
+end
+
+local function scanKurama()
+    local boss = findKuramaBoss()
+    if not boss then
+        addLog("KURAMA SCAN: no Broly Fox/Kurama model found under Workspace.BossArena")
+        return false
+    end
+    local root = getKuramaRoot(boss)
+    local hp = readKuramaHealth(boss)
+    local pHP, pMax = readLocalHealth()
+    addLog("KURAMA SCAN: " .. boss:GetFullName()
+        .. " root=" .. tostring(root and root.Name or "nil")
+        .. " pos=" .. tostring(root and root.Position or "nil"))
+    if hp then
+        addLog(string.format("KURAMA HP: %s/%s source=%s", fmt(hp.current), fmt(hp.maximum), hp.source))
+    else
+        addLog("KURAMA HP: unreadable")
+    end
+    addLog("PLAYER HP: " .. (pHP and (fmt(pHP) .. "/" .. fmt(pMax)) or "unreadable"))
+    return true
+end
+
+local BROLY = {}
+do
+-- ============ DIMENSION 2 BROLY BOSS RECONNAISSANCE ============
+-- Diagnostics only. These routines do not join, move, equip, or attack.
+
+local function brolyIsInterestingModel(model)
+    if not model or not model:IsA("Model") then return false end
+    local name = tostring(model.Name or ""):lower()
+    if name:find("broly", 1, true) or name:find("boss", 1, true) then
+        return true
+    end
+    local parent = model.Parent
+    for _ = 1, 5 do
+        if not parent or parent == Workspace then break end
+        local parentName = tostring(parent.Name or ""):lower()
+        if parentName == "bossarena" or parentName == "boss arena" then
+            -- The arena may name the boss with a generic model name.
+            return true
+        end
+        parent = parent.Parent
+    end
+    return false
+end
+
+local function brolyModelDistance(model)
+    local root = getMobRoot(model)
+    local playerRoot = hrp()
+    if root and playerRoot then
+        return (root.Position - playerRoot.Position).Magnitude, root
+    end
+    return math.huge, root
+end
+
+local function brolyDescribeAttributes(instance, prefix)
+    if not instance then return end
+    local ok, attrs = pcall(function() return instance:GetAttributes() end)
+    if not ok or type(attrs) ~= "table" then return end
+    local keys = {}
+    for key in pairs(attrs) do keys[#keys + 1] = tostring(key) end
+    table.sort(keys)
+    for _, key in ipairs(keys) do
+        local value = attrs[key]
+        addLog(string.format("  %s ATTR %s=%s", prefix, key, tostring(value):sub(1, 100)))
+    end
+end
+
+local function scanBrolyBoss()
+    addLog("== BROLY BOSS SCAN ==")
+    local data = getPlayerData()
+    addLog("PLAYER DIMENSION: SpawnDimension=" .. tostring(data and data.SpawnDimension or "unavailable"))
+    if not data or tostring(data.SpawnDimension) ~= "Dimension 2" then
+        addLog("WARNING: this reconnaissance module targets Dimension 2. Current dimension does not match.")
+    end
+
+    local playerRoot = hrp()
+    local playerHum = getLocalHumanoid()
+    if playerRoot then
+        addLog(string.format("PLAYER POSITION: (%.1f, %.1f, %.1f)",
+            playerRoot.Position.X, playerRoot.Position.Y, playerRoot.Position.Z))
+    else
+        addLog("PLAYER POSITION: HumanoidRootPart unavailable")
+    end
+    if playerHum then
+        addLog(string.format("PLAYER HUMANOID: HP=%.2f/%.2f state=%s", playerHum.Health,
+            playerHum.MaxHealth, tostring(playerHum:GetState())))
+    end
+
+    local arena = Workspace:FindFirstChild("BossArena")
+    addLog("WORKSPACE.BossArena=" .. tostring(arena ~= nil)
+        .. (arena and (" path=" .. arena:GetFullName() .. " directChildren=" .. tostring(#arena:GetChildren())) or ""))
+    if arena then
+        for index, child in ipairs(arena:GetChildren()) do
+            if index > 30 then
+                addLog("  BossArena direct-child list capped at 30")
+                break
+            end
+            addLog(string.format("  ARENA CHILD #%d %s <%s>", index, child.Name, child.ClassName))
+        end
+    end
+
+    local ok, descendants = pcall(function() return Workspace:GetDescendants() end)
+    if not ok then
+        addLog("BROLY SCAN ERROR: Workspace descendants unavailable")
+        return 0
+    end
+
+    local candidates, seen = {}, {}
+    for _, object in ipairs(descendants) do
+        if object:IsA("Model") and brolyIsInterestingModel(object) and not seen[object] then
+            seen[object] = true
+            local distance, root = brolyModelDistance(object)
+            candidates[#candidates + 1] = {model = object, distance = distance, root = root}
+        end
+    end
+    table.sort(candidates, function(a, b) return a.distance < b.distance end)
+    addLog("BROLY/BOSS MODEL CANDIDATES=" .. tostring(#candidates))
+
+    for index, row in ipairs(candidates) do
+        if index > 25 then
+            addLog("BROLY/BOSS MODEL output capped at 25")
+            break
+        end
+        local model = row.model
+        local hum = getMobHumanoid(model)
+        local hp = getMobHealthSnapshot(model)
+        local root = row.root
+        local partCount, promptCount = 0, 0
+        local promptLines = {}
+        local descendantsOK, modelDescendants = pcall(function() return model:GetDescendants() end)
+        if descendantsOK then
+            for _, child in ipairs(modelDescendants) do
+                if child:IsA("BasePart") then partCount = partCount + 1 end
+                if child:IsA("ProximityPrompt") then
+                    promptCount = promptCount + 1
+                    if #promptLines < 8 then
+                        promptLines[#promptLines + 1] = string.format("%s/%s enabled=%s maxDist=%.1f path=%s",
+                            tostring(child.ActionText), tostring(child.ObjectText), tostring(child.Enabled),
+                            tonumber(child.MaxActivationDistance) or 0, child:GetFullName())
+                    end
+                end
+            end
+        end
+        addLog(string.format("BROLY MODEL #%d: %s | name=%s | dist=%s | parts=%d | prompts=%d",
+            index, model:GetFullName(), model.Name,
+            row.distance < math.huge and fmt(row.distance) or "?", partCount, promptCount))
+        addLog("  ROOT: " .. tostring(root and (root:GetFullName() .. " pos=" .. tostring(root.Position)) or "none"))
+        addLog("  HUMANOID: " .. tostring(hum and string.format("HP=%.2f/%.2f WalkSpeed=%.1f", hum.Health, hum.MaxHealth, hum.WalkSpeed) or "none"))
+        if hp then
+            addLog(string.format("  HEALTH SOURCE: %s | %s/%s | raw=%s",
+                hp.source, fmt(hp.current), fmt(hp.maximum), tostring(hp.raw)))
+        else
+            addLog("  HEALTH SOURCE: no readable health label/value/humanoid")
+        end
+        brolyDescribeAttributes(model, "MODEL")
+        if root then brolyDescribeAttributes(root, "ROOT") end
+        for _, line in ipairs(promptLines) do addLog("  MODEL PROMPT: " .. line) end
+        if descendantsOK then
+            local valueCount = 0
+            for _, child in ipairs(modelDescendants) do
+                if child:IsA("ValueBase") and valueCount < 16 then
+                    valueCount = valueCount + 1
+                    local valueText = tostring(child.Value)
+                    addLog(string.format("  VALUE #%d %s <%s> = %s", valueCount,
+                        child:GetFullName(), child.ClassName, valueText:sub(1, 100)))
+                end
+            end
+        end
+    end
+
+    if #candidates == 0 then
+        addLog("BROLY SCAN: no model name/path matched Broly, Boss, or BossArena")
+        addLog("Move into Dimension 2 and into the active boss area, then run this scan again")
+    end
+    addLog("== END BROLY BOSS SCAN ==")
+    return #candidates
+end
+
+local function scanBrolyInteractions()
+    addLog("== BROLY / ARENA INTERACTION SCAN ==")
+    local root = hrp()
+    local ok, descendants = pcall(function() return Workspace:GetDescendants() end)
+    if not ok then
+        addLog("BROLY INTERACTION SCAN: Workspace descendants unavailable")
+        return 0
+    end
+
+    local rows = {}
+    local keywords = {"broly", "boss", "fight", "join", "enter", "battle", "arena", "challenge"}
+    local function relevant(text)
+        text = tostring(text or ""):lower()
+        for _, word in ipairs(keywords) do
+            if text:find(word, 1, true) then return true end
+        end
+        return false
+    end
+
+    for _, object in ipairs(descendants) do
+        if object:IsA("ProximityPrompt") or object:IsA("ClickDetector") then
+            local part = nil
+            local node = object.Parent
+            for _ = 1, 8 do
+                if not node or node == Workspace then break end
+                if node:IsA("BasePart") then part = node break end
+                node = node.Parent
+            end
+            local context = tostring(object.Name) .. " " .. object:GetFullName()
+            if object:IsA("ProximityPrompt") then
+                context = context .. " " .. tostring(object.ActionText) .. " " .. tostring(object.ObjectText)
+            end
+            if relevant(context) then
+                local distance = root and part and (root.Position - part.Position).Magnitude or math.huge
+                rows[#rows + 1] = {object = object, part = part, distance = distance}
+            end
+        end
+    end
+    table.sort(rows, function(a, b) return a.distance < b.distance end)
+    addLog("MATCHING INTERACTIONS=" .. tostring(#rows))
+    for index, row in ipairs(rows) do
+        if index > 30 then
+            addLog("BROLY INTERACTION output capped at 30")
+            break
+        end
+        local object = row.object
+        if object:IsA("ProximityPrompt") then
+            addLog(string.format("PROMPT #%d action=%s object=%s enabled=%s hold=%.2f maxDist=%.1f dist=%s path=%s",
+                index, tostring(object.ActionText), tostring(object.ObjectText), tostring(object.Enabled),
+                tonumber(object.HoldDuration) or 0, tonumber(object.MaxActivationDistance) or 0,
+                row.distance < math.huge and fmt(row.distance) or "?", object:GetFullName()))
+        else
+            addLog(string.format("CLICK #%d maxDist=%.1f dist=%s path=%s",
+                index, tonumber(object.MaxActivationDistance) or 0,
+                row.distance < math.huge and fmt(row.distance) or "?", object:GetFullName()))
+        end
+    end
+    if #rows == 0 then
+        addLog("No named Broly/Boss/Fight/Join/Enter/Battle/Arena prompt or ClickDetector found")
+    end
+    addLog("== END BROLY / ARENA INTERACTION SCAN ==")
+    return #rows
+end
+
+local function sampleBrolyPlayerHP()
+    local hum = getLocalHumanoid()
+    if not hum then
+        addLog("BROLY HP SAMPLE: player Humanoid unavailable")
+        return
+    end
+    local startingHP, maxHP = hum.Health, hum.MaxHealth
+    local minimumHP = startingHP
+    local position = hrp() and hrp().Position or nil
+    addLog(string.format("BROLY HP SAMPLE: recording 10 seconds | start=%.2f/%.2f", startingHP, maxHP))
+    task.spawn(function()
+        for second = 1, 10 do
+            task.wait(1)
+            local currentHum = getLocalHumanoid()
+            if not currentHum then
+                addLog("BROLY HP SAMPLE: character/Humanoid changed or disappeared")
+                return
+            end
+            local currentHP = currentHum.Health
+            minimumHP = math.min(minimumHP, currentHP)
+            local currentRoot = hrp()
+            addLog(string.format("BROLY HP SAMPLE t=%02ds: %.2f/%.2f | delta=%+.2f | pos=%s",
+                second, currentHP, currentHum.MaxHealth, currentHP - startingHP,
+                currentRoot and tostring(currentRoot.Position) or "unknown"))
+        end
+        addLog(string.format("BROLY HP SAMPLE RESULT: start=%.2f min=%.2f end=%.2f totalLoss=%.2f",
+            startingHP, minimumHP, (getLocalHumanoid() and getLocalHumanoid().Health or minimumHP),
+            startingHP - minimumHP))
+        if position then
+            addLog("BROLY HP SAMPLE START POSITION: " .. tostring(position))
+        end
+    end)
+end
+
+
+local function findBroliBoss()
+    local arena = Workspace:FindFirstChild("BossArena")
+    if not arena then return nil end
+
+    -- The live model is named "Broli" in the observed Workspace hierarchy.
+    local exact = arena:FindFirstChild("Broli", true)
+    if exact and exact:IsA("Model") then return exact end
+
+    -- Fallback for a spelling change or a renamed model in a later round.
+    for _, object in ipairs(arena:GetDescendants()) do
+        if object:IsA("Model") then
+            local name = tostring(object.Name or ""):lower()
+            if name == "broli" or name == "broly" then return object end
+        end
+    end
+    return nil
+end
+
+local function getBroliRoot(model)
+    if not model then return nil end
+    local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
+    if root and root:IsA("BasePart") then return root end
+    return nil
+end
+
+local function restoreBrolyLoopPlayer(generation)
+    local record = S.brolyLoopRestore
+    if not record then return end
+    if generation ~= nil and record.generation ~= generation then return end
+    S.brolyLoopRestore = nil
+    if type(record.restore) == "function" then
+        pcall(record.restore)
+    end
+end
+
+local function stopBrolyLoop(reason)
+    local wasRunning = S.brolyLoopOn
+    S.brolyLoopOn = false
+    S.brolyPalmRequest = false
+    S.brolyLoopGeneration = (tonumber(S.brolyLoopGeneration) or 0) + 1
+    restoreBrolyLoopPlayer()
+    if wasRunning then
+        addLog("BROLY LOOP OFF: " .. tostring(reason or "manual stop"))
+    end
+end
+
+local function startBrolyLoop()
+    if S.brolyLoopOn then
+        addLog("BROLY LOOP: already running; use Stop loop to end it")
+        return
+    end
+
+    local dimensionData = getPlayerData()
+    if not dimensionData or tostring(dimensionData.SpawnDimension) ~= "Dimension 2" then
+        addLog("BROLY LOOP BLOCKED: this loop only runs in Dimension 2")
+        return
+    end
+
+    local character = LP.Character
+    local humanoid = getLocalHumanoid()
+    local playerRoot = hrp()
+    local boss = findBroliBoss()
+    local bossRoot = getBroliRoot(boss)
+    if not (character and humanoid and humanoid.Health > 0 and playerRoot and boss and bossRoot) then
+        addLog("BROLY LOOP BLOCKED: player or Workspace.BossArena.Broli references unavailable")
+        return
+    end
+
+    local height = math.max(25, math.min(150, tonumber(S.brolyAerialHeight) or 50))
+    local keyGap = math.max(0.25, math.min(1.5, tonumber(S.brolyAerialKeyGap) or 0.45))
+    local stopPercent = math.max(35, math.min(90, tonumber(S.brolyStopHPPercent) or 70))
+    local generation = (tonumber(S.brolyLoopGeneration) or 0) + 1
+    S.brolyLoopGeneration = generation
+    S.brolyPalmRequest = false
+    S.brolyLoopOn = true
+
+    local originalAnchored = playerRoot.Anchored
+    local originalAutoRotate = humanoid.AutoRotate
+    S.brolyLoopRestore = {
+        generation = generation,
+        restore = function()
+            if playerRoot and playerRoot.Parent then
+                pcall(function()
+                    playerRoot.Anchored = originalAnchored
+                    playerRoot.AssemblyLinearVelocity = Vector3.zero
+                    playerRoot.AssemblyAngularVelocity = Vector3.zero
+                end)
+            end
+            if humanoid and humanoid.Parent then
+                pcall(function() humanoid.AutoRotate = originalAutoRotate end)
+            end
+        end
+    }
+
+    addLog(string.format(
+        "BROLY LOOP START: overhead follow | height=%.0f | E/R/F gap=%.2fs | safety stop=%.0f%% HP",
+        height, keyGap, stopPercent
+    ))
+    addLog("BROLY LOOP: tracks the live Broli root; no orbiting or horizontal offset; Palm X is requested manually")
+
+    task.spawn(function()
+        local sentCount = 0
+        local cycleCount = 0
+        local skillIndex = 1
+        local skillResults = {}
+        local skills = {
+            {name = "E", keyCode = 0x45},
+            {name = "R", keyCode = 0x52},
+            {name = "F", keyCode = 0x46},
+        }
+
+        local function loopIsCurrent()
+            return S.brolyLoopOn and S.brolyLoopGeneration == generation
+        end
+
+        local function currentPlayerStatus()
+            if not loopIsCurrent() then return false, "manual stop" end
+            if LP.Character ~= character then return false, "player character changed" end
+            local currentHumanoid = getLocalHumanoid()
+            local currentRoot = hrp()
+            if not currentHumanoid or currentHumanoid.Health <= 0 or not currentRoot then
+                return false, "player defeated or character root missing"
+            end
+            if currentHumanoid.MaxHealth > 0 then
+                local hpPercent = currentHumanoid.Health / currentHumanoid.MaxHealth * 100
+                if hpPercent <= stopPercent then
+                    return false, string.format("player HP %.1f%% reached %.1f%% safety threshold",
+                        hpPercent, stopPercent)
+                end
+            end
+            return true, currentHumanoid, currentRoot
+        end
+
+        local nextDimensionCheck = nil
+        local function checkDimension()
+            local now = os.clock()
+            if not nextDimensionCheck or now - nextDimensionCheck >= 1.0 then
+                nextDimensionCheck = now
+                local data = getPlayerData()
+                if not data or tostring(data.SpawnDimension) ~= "Dimension 2" then
+                    return false, "player left Dimension 2"
+                end
+            end
+            return true
+        end
+
+        local function followOverhead()
+            local okPlayer, playerOrReason, currentRoot = currentPlayerStatus()
+            if not okPlayer then return false, playerOrReason end
+            local dimensionOK, dimensionReason = checkDimension()
+            if not dimensionOK then return false, dimensionReason end
+
+            local liveBoss = findBroliBoss()
+            local liveBossRoot = getBroliRoot(liveBoss)
+            if not (liveBoss and liveBoss.Parent and liveBossRoot) then
+                return false, "Broli model or root disappeared"
+            end
+
+            local targetPosition = liveBossRoot.Position + Vector3.new(0, height, 0)
+            currentRoot.Anchored = true
+            if (currentRoot.Position - targetPosition).Magnitude > 2.5 then
+                currentRoot.CFrame = CFrame.lookAt(
+                    targetPosition,
+                    liveBossRoot.Position + Vector3.new(0, 0.5, 0)
+                )
+                currentRoot.AssemblyLinearVelocity = Vector3.zero
+                currentRoot.AssemblyAngularVelocity = Vector3.zero
+            end
+            return true, liveBoss
+        end
+
+        local function performPalmRotation()
+            if not S.brolyPalmRequest then return true end
+            S.brolyPalmRequest = false
+
+            local remaining = (tonumber(S.brolyPalmReadyAt) or 0) - os.clock()
+            if remaining > 0 then
+                addLog(string.format("BROLY PALM X BLOCKED: cooldown has %.1fs remaining", remaining))
+                return true
+            end
+
+            local aligned, bossOrReason = followOverhead()
+            if not aligned then return false, bossOrReason end
+            local liveBoss = bossOrReason
+            local liveBossRoot = getBroliRoot(liveBoss)
+            local playerRootNow = hrp()
+            if not (liveBossRoot and playerRootNow) then
+                return false, "Broli/player root missing before Palm Rotation"
+            end
+
+            local hpBefore = readKuramaHealth(liveBoss)
+            local approachPosition = liveBossRoot.Position
+                + liveBossRoot.CFrame.LookVector * 6
+                + Vector3.new(0, 2.5, 0)
+
+            local moved, moveError = pcall(function()
+                playerRootNow.Anchored = false
+                playerRootNow.CFrame = CFrame.lookAt(approachPosition, liveBossRoot.Position)
+                playerRootNow.AssemblyLinearVelocity = Vector3.zero
+                playerRootNow.AssemblyAngularVelocity = Vector3.zero
+            end)
+            if not moved then
+                return false, "Palm Rotation approach failed: " .. tostring(moveError)
+            end
+
+            task.wait(0.12)
+            local playerOK, playerOrReason = currentPlayerStatus()
+            if not playerOK then return false, playerOrReason end
+
+            -- Broli is mobile, so refresh the close-range position immediately
+            -- before sending X instead of relying on the earlier root position.
+            liveBoss = findBroliBoss() or liveBoss
+            liveBossRoot = getBroliRoot(liveBoss)
+            playerRootNow = hrp()
+            if not (liveBossRoot and playerRootNow) then
+                return false, "Broli/player root disappeared before Palm Rotation"
+            end
+            approachPosition = liveBossRoot.Position
+                + liveBossRoot.CFrame.LookVector * 6
+                + Vector3.new(0, 2.5, 0)
+            playerRootNow.Anchored = false
+            playerRootNow.CFrame = CFrame.lookAt(approachPosition, liveBossRoot.Position)
+            playerRootNow.AssemblyLinearVelocity = Vector3.zero
+            playerRootNow.AssemblyAngularVelocity = Vector3.zero
+            task.wait(0.08)
+
+            local sent, method = tapExecutorKey(0x58, "X")
+            if not sent then
+                return false, "Palm Rotation X input failed: " .. tostring(method)
+            end
+
+            local cooldown = math.max(8, math.min(60, tonumber(S.brolyPalmCooldown) or 12))
+            local castDelay = math.max(0.3, math.min(4, tonumber(S.brolyPalmCastDelay) or 1.5))
+            S.brolyPalmReadyAt = os.clock() + cooldown
+            addLog("BROLY PALM X CAST: sent via " .. tostring(method)
+                .. " | returning overhead after " .. tostring(castDelay) .. "s")
+            local waitUntil = os.clock() + castDelay
+            while loopIsCurrent() and os.clock() < waitUntil do
+                local healthy, reason = currentPlayerStatus()
+                if not healthy then return false, reason end
+                task.wait(0.08)
+            end
+            if not loopIsCurrent() then return false, "manual stop during Palm Rotation" end
+
+            local afterBoss = findBroliBoss() or liveBoss
+            local hpAfter = readKuramaHealth(afterBoss)
+            if hpBefore and hpAfter then
+                local damage = hpBefore.current - hpAfter.current
+                if damage > 0 then
+                    addLog(string.format("BROLY PALM X HIT: damage=%s HP=%s->%s",
+                        fmt(damage), fmt(hpBefore.current), fmt(hpAfter.current)))
+                else
+                    addLog(string.format("BROLY PALM X NO DAMAGE: HP=%s->%s",
+                        fmt(hpBefore.current), fmt(hpAfter.current)))
+                end
+            else
+                addLog("BROLY PALM X RESULT: boss HP unavailable before/after cast")
+            end
+
+            local returned, returnBossOrReason = followOverhead()
+            if not returned then return false, returnBossOrReason end
+            addLog("BROLY PALM X: back overhead; E/R/F loop resumed")
+            return true
+        end
+
+        local runOK, runError = pcall(function()
+            if not loopIsCurrent() then return end
+            humanoid.AutoRotate = false
+            playerRoot.Anchored = true
+
+            while loopIsCurrent() do
+                local followed, liveBossOrReason = followOverhead()
+                if not followed then
+                    if loopIsCurrent() then stopBrolyLoop(liveBossOrReason) end
+                    break
+                end
+                local liveBoss = liveBossOrReason
+                local skill = skills[skillIndex]
+                local hpBefore = readKuramaHealth(liveBoss)
+
+                local sent, method = tapExecutorKey(skill.keyCode, skill.name)
+                if not sent then
+                    stopBrolyLoop("input failed for " .. skill.name .. ": " .. tostring(method))
+                    break
+                end
+                sentCount = sentCount + 1
+                addLog("BROLY LOOP CAST: " .. skill.name .. " via " .. tostring(method)
+                    .. " | sent=" .. tostring(sentCount))
+
+                local deadline = os.clock() + keyGap
+                local waitFailed = nil
+                while loopIsCurrent() and os.clock() < deadline do
+                    local followedDuringWait, followResult = followOverhead()
+                    if not followedDuringWait then
+                        waitFailed = followResult
+                        break
+                    end
+                    task.wait(0.08)
+                end
+                if waitFailed then
+                    if loopIsCurrent() then stopBrolyLoop(waitFailed) end
+                    break
+                end
+                if not loopIsCurrent() then break end
+
+                local latestBoss = findBroliBoss() or liveBoss
+                local hpAfter = readKuramaHealth(latestBoss)
+                local damage = nil
+                if hpBefore and hpAfter then
+                    damage = hpBefore.current - hpAfter.current
+                    if damage > 0 then
+                        addLog(string.format("BROLY LOOP HIT: %s damage=%s HP=%s->%s",
+                            skill.name, fmt(damage), fmt(hpBefore.current), fmt(hpAfter.current)))
+                    else
+                        addLog(string.format("BROLY LOOP NO DAMAGE: %s HP=%s->%s",
+                            skill.name, fmt(hpBefore.current), fmt(hpAfter.current)))
+                    end
+                else
+                    addLog("BROLY LOOP RESULT: " .. skill.name .. " | boss HP unavailable")
+                end
+                skillResults[#skillResults + 1] = skill.name .. "=" .. (damage and fmt(math.max(0, damage)) or "?")
+
+                local afterOK, afterReason = currentPlayerStatus()
+                if not afterOK then
+                    if loopIsCurrent() then stopBrolyLoop(afterReason) end
+                    break
+                end
+
+                skillIndex = skillIndex + 1
+                if skillIndex > #skills then
+                    skillIndex = 1
+                    cycleCount = cycleCount + 1
+                    addLog("BROLY LOOP CYCLE " .. tostring(cycleCount) .. ": "
+                        .. table.concat(skillResults, " | "))
+                    skillResults = {}
+                    if S.brolyPalmRequest then
+                        local palmOK, palmReason = performPalmRotation()
+                        if not palmOK then
+                            if loopIsCurrent() then stopBrolyLoop(palmReason) end
+                            break
+                        end
+                    end
+                end
+            end
+        end)
+
+        restoreBrolyLoopPlayer(generation)
+        if S.brolyLoopGeneration == generation then
+            S.brolyLoopOn = false
+            if not runOK then
+                addLog("BROLY LOOP ERROR: " .. tostring(runError))
+            elseif sentCount > 0 then
+                addLog("BROLY LOOP ENDED: sent " .. tostring(sentCount)
+                    .. " keys across " .. tostring(cycleCount) .. " complete E/R/F cycles")
+            end
+        elseif not runOK then
+            addLog("BROLY LOOP ERROR after stop: " .. tostring(runError))
+        end
+    end)
+end
+
+    local function requestBrolyPalmRotation()
+        if not S.brolyLoopOn then
+            addLog("BROLY PALM X: start the overhead E/R/F loop first")
+            return
+        end
+        if S.brolyPalmRequest then
+            addLog("BROLY PALM X: request is already queued for the end of this E/R/F cycle")
+            return
+        end
+        local remaining = (tonumber(S.brolyPalmReadyAt) or 0) - os.clock()
+        if remaining > 0 then
+            addLog(string.format("BROLY PALM X: cooldown has %.1fs remaining", remaining))
+            return
+        end
+        S.brolyPalmRequest = true
+        addLog("BROLY PALM X: queued; will approach and cast after the current E/R/F cycle")
+    end
+
+    BROLY.scanBoss = scanBrolyBoss
+    BROLY.startLoop = startBrolyLoop
+    BROLY.stopLoop = function() stopBrolyLoop("manual stop") end
+    BROLY.requestPalm = requestBrolyPalmRotation
+    BROLY.scanInteractions = scanBrolyInteractions
+    BROLY.samplePlayerHP = sampleBrolyPlayerHP
+-- ============ END DIMENSION 2 BROLY BOSS RECONNAISSANCE ============
+
+end
+
+local function kuramaCastX()
+    local sent, method = tapExecutorKey(0x58, "X")
+    if sent then
+        addLog("KURAMA CAST: X key sent via " .. method)
+        return true
+    end
+    addLog("KURAMA CAST FAILED: " .. method .. ". Check Delta key-input support.")
+    return false
+end
+
+local function kuramaPressSlot5()
+    local sent, method = tapExecutorKey(0x35, "5")
+    addLog(sent and ("KURAMA EQUIP: key 5 sent via " .. method)
+        or ("KURAMA EQUIP FAILED: " .. method))
+    return sent
+end
+
+-- Brief aerial burst for equipped E/R/F special powers.
+-- The player is positioned above the live boss, faces down, and is held in place
+-- only for the three input taps. The normal close-range X/Palm cycle follows.
+local function kuramaAerialSkillBurst(model, recordStats)
+    if not S.kuramaAerialSkillsEnabled then return "skipped", 0 end
+
+    local character = LP.Character
+    local humanoid = getLocalHumanoid()
+    local root = hrp()
+    local boss = findKuramaBoss() or model
+    local bossRoot = getKuramaRoot(boss)
+    if not (character and humanoid and humanoid.Health > 0 and root and boss and bossRoot) then
+        addLog("KURAMA AERIAL SKILLS: skipped; player or boss references unavailable")
+        return "unavailable", 0
+    end
+
+    local height = math.max(50, math.min(400, tonumber(S.kuramaAerialHeight) or 150))
+    local horizontalOffset = math.max(50, math.min(400, tonumber(S.kuramaAerialOffset) or 150))
+    local keyGap = math.max(0.08, math.min(1.5, tonumber(S.kuramaAerialKeyGap) or 0.80))
+    local originalAnchored = root.Anchored
+    local originalAutoRotate = humanoid.AutoRotate
+    local camera = Workspace.CurrentCamera
+    local originalCameraType = camera and camera.CameraType or nil
+    local originalCameraSubject = camera and camera.CameraSubject or nil
+    local originalCameraCFrame = camera and camera.CFrame or nil
+    local sentCount = 0
+    local status = "complete"
+
+    -- Horizontal offsets are relative to the live boss root. North is -Z in Roblox.
+    -- The route deliberately moves around the boss rather than staying directly overhead.
+    local skills = {
+        {name = "E", keyCode = 0x45, direction = "NorthEast", x = 0.70710678, z = -0.70710678},
+        {name = "R", keyCode = 0x52, direction = "West",      x = -1.0,       z = 0.0},
+        {name = "F", keyCode = 0x46, direction = "SouthEast", x = 0.70710678, z = 0.70710678},
+    }
+
+    local function aimAndHold(skill)
+        if LP.Character ~= character or not humanoid.Parent or humanoid.Health <= 0 then
+            return false, "player_defeated"
+        end
+        local activeBoss = findKuramaBoss() or boss
+        local activeBossRoot = getKuramaRoot(activeBoss)
+        local activeRoot = hrp()
+        if not (activeBoss and activeBoss.Parent and activeBossRoot and activeRoot and activeRoot.Parent) then
+            return false, "boss_or_root_missing"
+        end
+
+        local offset = Vector3.new(skill.x * horizontalOffset, height, skill.z * horizontalOffset)
+        local targetPosition = activeBossRoot.Position + offset
+        local aimPoint = activeBossRoot.Position + Vector3.new(0, 0.5, 0)
+        activeRoot.Anchored = true
+        activeRoot.CFrame = CFrame.lookAt(targetPosition, aimPoint)
+        activeRoot.AssemblyLinearVelocity = Vector3.zero
+        activeRoot.AssemblyAngularVelocity = Vector3.zero
+
+        if camera then
+            camera.CameraType = Enum.CameraType.Scriptable
+            local cameraPosition = targetPosition + Vector3.new(0, 18, 22)
+            camera.CFrame = CFrame.lookAt(cameraPosition, activeBossRoot.Position)
+        end
+        return true, activeBoss, activeBossRoot, targetPosition
+    end
+
+    local ok, err = pcall(function()
+        humanoid.AutoRotate = false
+        addLog(string.format(
+            "KURAMA AERIAL SKILLS: diagonal route | height=%.0f horizontal offset=%.0f | E=NorthEast -> R=West -> F=SouthEast | key gap=%.2fs",
+            height, horizontalOffset, keyGap
+        ))
+
+        for index, skill in ipairs(skills) do
+            if recordStats and not S.kuramaAuto then
+                status = "cancelled"
+                break
+            end
+
+            local poseOK, poseBoss, poseBossRoot, targetPosition = aimAndHold(skill)
+            if not poseOK then
+                status = poseBoss
+                break
+            end
+
+            addLog(string.format(
+                "KURAMA AERIAL POSITION: %s for %s at (%.0f, %.0f, %.0f); aiming at Kurama",
+                skill.direction, skill.name, targetPosition.X, targetPosition.Y, targetPosition.Z
+            ))
+            task.wait(0.08)
+
+            local hpBefore = readKuramaHealth(poseBoss)
+            local sent, method = tapExecutorKey(skill.keyCode, skill.name)
+            if not sent then
+                addLog("KURAMA AERIAL SKILL FAILED: " .. skill.name .. " | " .. tostring(method))
+                status = "input_failed"
+                break
+            end
+
+            sentCount = sentCount + 1
+            addLog("KURAMA AERIAL SKILL: " .. skill.name .. " fired from " .. skill.direction .. " via " .. tostring(method))
+
+            -- Wait exactly the configured inter-key gap before moving to the next side.
+            if index < #skills then
+                task.wait(keyGap)
+            else
+                task.wait(0.12)
+            end
+
+            local hpAfter = readKuramaHealth(poseBoss)
+            if recordStats then
+                if hpBefore and hpAfter then
+                    local damage = hpBefore.current - hpAfter.current
+                    kuramaStatsRecordCast(damage, damage > 0, hpAfter.current)
+                    if damage > 0 then
+                        addLog(string.format(
+                            "KURAMA AERIAL HIT: %s damage=%s HP=%s->%s",
+                            skill.name, fmt(damage), fmt(hpBefore.current), fmt(hpAfter.current)
+                        ))
+                    else
+                        addLog(string.format(
+                            "KURAMA AERIAL HIT UNCONFIRMED: %s HP=%s->%s",
+                            skill.name, fmt(hpBefore.current), fmt(hpAfter.current)
+                        ))
+                    end
+                else
+                    kuramaStatsRecordCast(nil, false, hpAfter and hpAfter.current or nil)
+                    addLog("KURAMA AERIAL HIT UNCONFIRMED: " .. skill.name .. " boss HP unreadable")
+                end
+            end
+
+            if hpAfter and hpAfter.current <= 0 then
+                status = "boss_defeated"
+                break
+            end
+        end
+    end)
+
+    -- Always release the temporary aerial hold and restore the player's camera.
+    if root and root.Parent then
+        pcall(function()
+            root.Anchored = originalAnchored
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
+        end)
+    end
+    if humanoid and humanoid.Parent then
+        pcall(function() humanoid.AutoRotate = originalAutoRotate end)
+    end
+    if camera and camera.Parent then
+        pcall(function()
+            if originalCameraSubject then camera.CameraSubject = originalCameraSubject end
+            if originalCameraCFrame then camera.CFrame = originalCameraCFrame end
+            if originalCameraType then camera.CameraType = originalCameraType end
+        end)
+    end
+
+    if not ok then
+        addLog("KURAMA AERIAL SKILLS ERROR: " .. tostring(err))
+        return "error", sentCount
+    end
+    if status == "complete" then
+        addLog(string.format("KURAMA AERIAL SKILLS: diagonal sequence finished; %d/3 keys sent", sentCount))
+    elseif status == "boss_defeated" then
+        addLog("KURAMA AERIAL SKILLS: boss HP reached zero during E/R/F sequence")
+    elseif status == "player_defeated" then
+        addLog("KURAMA AERIAL SKILLS: player defeated during diagonal sequence")
+    elseif status == "cancelled" then
+        addLog("KURAMA AERIAL SKILLS: cancelled because unified Auto Boss Farm was switched OFF")
+    end
+    return status, sentCount
+end
+
+-- World Boss join-point discovery. OG AFS exposes the join action as an
+-- in-world E interaction. Prefer a matching ProximityPrompt, but also inspect
+-- world-space text labels in case the prompt's ActionText is only "E".
+local function nearestWorldBasePart(node)
+    local current = node
+    while current and current ~= Workspace do
+        if current:IsA("BasePart") then return current end
+        current = current.Parent
+    end
+    local model = node and node:FindFirstAncestorOfClass("Model")
+    if model then
+        return model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+    end
+    return nil
+end
+
+local function isWorldBossJoinText(value)
+    local low = tostring(value or ""):lower()
+    local compact = low:gsub("[^%w]", "")
+    local hasWorld = low:find("world", 1, true) ~= nil
+    local hasBoss = low:find("boss", 1, true) ~= nil
+    local hasJoin = low:find("join", 1, true) ~= nil
+    local hasFight = low:find("fight", 1, true) ~= nil
+    return (hasWorld and hasBoss and hasJoin)
+        or compact:find("joinbossfight", 1, true) ~= nil
+        or (hasJoin and hasBoss and hasFight)
+end
+
+local function getPromptBasePart(prompt)
+    if not prompt then return nil end
+    local ok, adornee = pcall(function() return prompt.Adornee end)
+    if ok and adornee and adornee:IsA("BasePart") then return adornee end
+    return nearestWorldBasePart(prompt)
+end
+
+local function getWorldBossJoinTargets()
+    local descendants = Workspace:GetDescendants()
+    local textByPart = {}
+    local prompts = {}
+
+    for _, inst in ipairs(descendants) do
+        if inst:IsA("ProximityPrompt") then
+            prompts[#prompts + 1] = inst
+        elseif inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox") then
+            local part = nearestWorldBasePart(inst)
+            if part then
+                textByPart[part] = (textByPart[part] or "") .. " " .. tostring(inst.Text or "")
+            end
+        end
+    end
+
+    local candidates, seen = {}, {}
+    local playerRoot = hrp()
+    local function addCandidate(part, prompt, source, context)
+        if not part or not part:IsA("BasePart") then return end
+        local key = prompt or part
+        if seen[key] then return end
+        seen[key] = true
+        local dist = playerRoot and (playerRoot.Position - part.Position).Magnitude or math.huge
+        candidates[#candidates + 1] = {
+            part = part, prompt = prompt, source = source,
+            context = tostring(context or ""), distance = dist
+        }
+    end
+
+    for _, prompt in ipairs(prompts) do
+        local part = getPromptBasePart(prompt)
+        local action = tostring(prompt.ActionText or "")
+        local object = tostring(prompt.ObjectText or "")
+        local path = ""
+        pcall(function() path = prompt:GetFullName() end)
+        local relatedText = part and textByPart[part] or ""
+        local context = table.concat({action, object, path, relatedText or ""}, " ")
+        if isWorldBossJoinText(context) then
+            addCandidate(part, prompt, "ProximityPrompt", context)
+        end
+    end
+
+    -- Text-only fallback for custom E prompts. Associate any matching world
+    -- label with a nearby ProximityPrompt on the same part/model when possible.
+    for part, text in pairs(textByPart) do
+        local context = tostring(part.Name) .. " " .. text
+        local model = part:FindFirstAncestorOfClass("Model")
+        if model then context = context .. " " .. model.Name end
+        if isWorldBossJoinText(context) then
+            local relatedPrompt = nil
+            for _, prompt in ipairs(prompts) do
+                local promptPart = getPromptBasePart(prompt)
+                if promptPart and (promptPart == part
+                    or promptPart.Parent == part.Parent
+                    or (model and promptPart:IsDescendantOf(model))) then
+                    relatedPrompt = prompt
+                    break
+                end
+            end
+            addCandidate(part, relatedPrompt, relatedPrompt and "WorldBoss text + prompt" or "WorldBoss world text", context)
+        end
+    end
+
+    table.sort(candidates, function(a, b) return a.distance < b.distance end)
+    return candidates, #prompts, (function()
+        local count = 0
+        for _ in pairs(textByPart) do count = count + 1 end
+        return count
+    end)(), prompts
+end
+
+local function scanWorldBossJoin()
+    addLog("== WORLD BOSS JOIN SCAN ==")
+    local candidates, promptCount, textPartCount, prompts = getWorldBossJoinTargets()
+    addLog(string.format("Workspace ProximityPrompts=%d world-text parts=%d matching targets=%d",
+        promptCount, textPartCount, #candidates))
+
+    for i, candidate in ipairs(candidates) do
+        if i > 12 then
+            addLog("...candidate list capped at 12")
+            break
+        end
+        local prompt = candidate.prompt
+        addLog(string.format("#%d %s source=%s distance=%s ActionText=%s ObjectText=%s part=%s pos=(%.1f,%.1f,%.1f)",
+            i, candidate.part:GetFullName(), candidate.source,
+            candidate.distance < math.huge and fmt(candidate.distance) or "?",
+            prompt and tostring(prompt.ActionText) or "(none)",
+            prompt and tostring(prompt.ObjectText) or "(none)",
+            candidate.part.Name,
+            candidate.part.Position.X, candidate.part.Position.Y, candidate.part.Position.Z))
+    end
+
+    if #candidates == 0 then
+        addLog("WORLD BOSS JOIN: no exact match; nearby prompt diagnostics follow")
+        local root = hrp()
+        local samples = {}
+        for _, prompt in ipairs(prompts) do
+            local part = getPromptBasePart(prompt)
+            local dist = root and part and (root.Position - part.Position).Magnitude or math.huge
+            samples[#samples + 1] = {prompt = prompt, part = part, distance = dist}
+        end
+        table.sort(samples, function(a, b) return a.distance < b.distance end)
+        for i = 1, math.min(15, #samples) do
+            local item = samples[i]
+            local prompt = item.prompt
+            addLog(string.format("PROMPT #%d Action=%s Object=%s dist=%s path=%s",
+                i, tostring(prompt.ActionText), tostring(prompt.ObjectText),
+                item.distance < math.huge and fmt(item.distance) or "?",
+                prompt:GetFullName()))
+        end
+    end
+    return #candidates > 0
+end
+
+local function getBossArenaPlayerSpawnPart()
+    local arena = Workspace:FindFirstChild("BossArena")
+    local spawn = arena and arena:FindFirstChild("PlayerSpawn")
+    if not spawn then return nil end
+    if spawn:IsA("BasePart") then return spawn end
+    return spawn:FindFirstChildWhichIsA("BasePart", true)
+end
+
+local function isPlayerAtBossArenaSpawn()
+    local root = hrp()
+    if not root then return false end
+    local spawnPart = getBossArenaPlayerSpawnPart()
+    if spawnPart and (root.Position - spawnPart.Position).Magnitude <= 180 then
+        return true
+    end
+    return false
+end
+
+local function waitForWorldBossJoin(beforePosition, prompt, timeout)
+    local finishAt = os.clock() + (timeout or 2.5)
+    while os.clock() < finishAt do
+        if isPlayerAtBossArenaSpawn() then
+            return true, "Workspace.BossArena.PlayerSpawn"
+        end
+        local root = hrp()
+        if root and beforePosition and (root.Position - beforePosition).Magnitude >= 200 then
+            return true, "character moved to a new area"
+        end
+        if prompt and not prompt.Parent then
+            return true, "join prompt removed after interaction"
+        end
+        task.wait(0.15)
+    end
+    return false, "no arena teleport or character transition detected"
+end
+
+local function runWorldBossJoinAttempt()
+    S.kuramaPhase = "JOINING"
+    kuramaStatsUpdateUI()
+    if not S.kuramaJoinEquipSent then
+        local equipped = kuramaPressSlot5()
+        if equipped then S.kuramaJoinEquipSent = true end
+        task.wait(0.25)
+    end
+
+    if isPlayerAtBossArenaSpawn() then
+        local activeBoss = findKuramaBoss()
+        local activeHP = activeBoss and readKuramaHealth(activeBoss)
+        if activeBoss and activeHP and activeHP.current > 0 then
+            addLog("KURAMA JOIN: already inside an active BossArena round; key 5 has been sent")
+            kuramaSetStatus("Inside active boss arena | slot 5 equipped")
+            return true
+        end
+        -- No live boss is active. Do not treat spawn proximity alone as a
+        -- successful repeat join; continue to find and activate the join prompt.
+    end
+
+    local candidates = getWorldBossJoinTargets()
+    local candidate = candidates[1]
+    if not candidate then
+        if os.clock() - (S.kuramaJoinLastNoTargetLog or 0) >= 6 then
+            S.kuramaJoinLastNoTargetLog = os.clock()
+            addLog("KURAMA JOIN: World Boss / Join Boss Fight prompt not found; use Scan Join for diagnostics")
+        end
+        if S.kuramaJoinStatusLabel and S.kuramaJoinStatusLabel.Parent then
+            S.kuramaJoinStatusLabel.Text = "Waiting for World Boss join prompt..."
+        end
+        return false
+    end
+
+    local part, prompt = candidate.part, candidate.prompt
+    local root = hrp()
+    if not (part and part.Parent and root) then
+        addLog("KURAMA JOIN: target part or player root temporarily missing; retrying")
+        return false
+    end
+
+    local maxDistance = prompt and tonumber(prompt.MaxActivationDistance) or 10
+    if not maxDistance or maxDistance <= 0 then maxDistance = 10 end
+    local standOff = math.max(2, math.min(4, maxDistance - 1))
+    local targetPosition = part.Position + part.CFrame.LookVector * standOff + Vector3.new(0, 1.5, 0)
+    local beforeTeleport = root.Position
+
+    local moveOK, moveErr = pcall(function()
+        root.Anchored = false
+        root.CFrame = CFrame.lookAt(targetPosition, part.Position)
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.AssemblyAngularVelocity = Vector3.zero
+    end)
+    if not moveOK then
+        addLog("KURAMA JOIN: teleport to join point failed: " .. tostring(moveErr))
+        return false
+    end
+
+    task.wait(0.3)
+    root = hrp()
+    if not root then
+        addLog("KURAMA JOIN: character root disappeared before E input; retrying")
+        return false
+    end
+    local promptDistance = (root.Position - part.Position).Magnitude
+    addLog(string.format("KURAMA JOIN: approached %s via %s; distance=%.1f MaxActivationDistance=%.1f",
+        part:GetFullName(), candidate.source, promptDistance, maxDistance))
+
+    local beforeInteract = root.Position
+    local sent, method = tapExecutorKey(0x45, "E")
+    if sent then
+        addLog("KURAMA JOIN: E key sent via " .. method)
+    else
+        addLog("KURAMA JOIN: E key unavailable: " .. tostring(method))
+    end
+
+    local joined, joinSource = waitForWorldBossJoin(beforeInteract, prompt, 1.8)
+    if not joined and prompt and type(fireproximityprompt) == "function" then
+        local ok, err = pcall(function() fireproximityprompt(prompt) end)
+        addLog(ok and "KURAMA JOIN: ProximityPrompt fallback fired; verifying" or
+            ("KURAMA JOIN: ProximityPrompt fallback failed: " .. tostring(err)))
+        joined, joinSource = waitForWorldBossJoin(beforeInteract, prompt, 2.0)
+    end
+
+    if joined then
+        addLog("KURAMA JOIN CONFIRMED: " .. tostring(joinSource))
+        -- Re-send slot 5 after the transition in case the join sequence refreshed
+        -- the character's selected special.
+        kuramaPressSlot5()
+        S.kuramaJoinEquipSent = true
+        if S.kuramaJoinStatusLabel and S.kuramaJoinStatusLabel.Parent then
+            S.kuramaJoinStatusLabel.Text = "Joined boss fight | slot 5 equipped"
+        end
+        kuramaSetPhase("WAITING_FOR_BOSS", "Joined | waiting for live Kurama")
+        return true
+    end
+
+    addLog("KURAMA JOIN UNCONFIRMED: " .. tostring(joinSource) .. "; unified controller will retry")
+    if S.kuramaJoinStatusLabel and S.kuramaJoinStatusLabel.Parent then
+        S.kuramaJoinStatusLabel.Text = "Join not confirmed | retrying..."
+    end
+    return false
+end
+
+local function kuramaEmergencyCheck()
+    local hp, maximum = readLocalHealth()
+    local threshold = math.max(0, math.min(90, tonumber(S.kuramaStopHPPercent) or 0))
+    -- A value of 0 disables the percentage-based emergency stop. The separate
+    -- player-defeated check at 0 HP remains active in runKuramaCycle().
+    if hp == nil or maximum == nil or maximum <= 0 or threshold <= 0 then
+        return false, hp, maximum
+    end
+    local percent = hp / maximum * 100
+    if percent <= threshold then
+        addLog(string.format("KURAMA EMERGENCY STOP: player HP %.1f%% is at/below %.1f%%", percent, threshold))
+        return true, hp, maximum
+    end
+    return false, hp, maximum
+end
+
+local function kuramaDisarmRepeat(reason)
+    S.kuramaRepeatPending = false
+    S.kuramaJoinedAwaitingBoss = false
+    S.kuramaJoinConfirmedAt = 0
+    S.kuramaAutoJoin = false
+    S.kuramaMasterEnabled = false
+    S.kuramaPhase = "STOPPED"
+    if S.kuramaJoinToggleSet then S.kuramaJoinToggleSet(false) end
+    if S.kuramaMasterToggleSet then S.kuramaMasterToggleSet(false) end
+    addLog("KURAMA REPEAT DISARMED: " .. tostring(reason))
+    kuramaStatsUpdateUI()
+end
+
+-- A death ends the current combat cycle, not the user's repeat-farm session.
+-- The persistent controller waits for a different, fully loaded character,
+-- re-equips slot 5, and explicitly rejoins the World Boss arena.
+local function kuramaHandlePlayerDefeat(reason, deadCharacter)
+    if S.kuramaRespawnPending then return true end
+
+    S.kuramaAuto = false
+    stopKuramaEvasion()
+    if S.kuramaMasterEnabled and S.kuramaRepeatPending and S.kuramaAutoJoin then
+        S.kuramaRespawnPending = true
+        S.kuramaDeadCharacter = deadCharacter or LP.Character
+        S.kuramaRespawnCharacter = nil
+        S.kuramaRespawnCharacterAt = 0
+        S.kuramaRespawnLastLogAt = 0
+        S.kuramaMustRejoinAfterRespawn = true
+        S.kuramaJoinedAwaitingBoss = false
+        S.kuramaJoinConfirmedAt = 0
+        S.kuramaJoinEquipSent = false
+        if KS.currentFightStartedAt and KS.currentFightStartedAt > 0 and kuramaStatsFinishFight then
+            kuramaStatsFinishFight("player defeated", false, KS.currentFightLastBossHP)
+        end
+        kuramaSetPhase("WAITING_FOR_RESPAWN", "Player defeated | auto farm armed, waiting for respawn...")
+        addLog("KURAMA RESPAWN: " .. tostring(reason or "player defeated")
+            .. "; unified Auto Boss Farm remains ON and will resume after respawn")
+        kuramaStatsUpdateUI()
+        return true
+    end
+
+    -- Preserve the old one-shot behavior when unified repeat mode is not armed.
+    kuramaDisarmRepeat(reason or "player defeated")
+    if S.kuramaToggleSet then S.kuramaToggleSet(false) end
+    kuramaSetStatus("Stopped: player defeated")
+    return false
+end
+
+local kuramaWatchedHumanoids = setmetatable({}, {__mode = "k"})
+local function watchKuramaCharacter(character)
+    if not character then return end
+    task.spawn(function()
+        local hum = character:FindFirstChildOfClass("Humanoid")
+            or character:WaitForChild("Humanoid", 12)
+        if not hum or kuramaWatchedHumanoids[hum] then return end
+        kuramaWatchedHumanoids[hum] = true
+        local connection = hum.Died:Connect(function()
+            if S.kuramaMasterEnabled and S.kuramaRepeatPending and S.kuramaAutoJoin then
+                kuramaHandlePlayerDefeat("Humanoid.Died", character)
+            end
+        end)
+        CONNS[#CONNS + 1] = connection
+    end)
+end
+
+watchKuramaCharacter(LP.Character)
+CONNS[#CONNS + 1] = LP.CharacterAdded:Connect(function(character)
+    if S.kuramaRespawnPending then
+        S.kuramaRespawnCharacter = character
+        S.kuramaRespawnCharacterAt = os.clock()
+        addLog("KURAMA RESPAWN: new character spawned; waiting for Humanoid and root")
+    end
+    watchKuramaCharacter(character)
+end)
+
+local function kuramaPauseForNextRound(reason)
+    S.kuramaAuto = false
+    stopKuramaEvasion()
+    S.kuramaJoinedAwaitingBoss = false
+    S.kuramaJoinConfirmedAt = 0
+    S.kuramaJoinEquipSent = false
+    local confirmedKill = tostring(reason):lower():find("reached zero", 1, true) ~= nil
+        or tostring(reason):lower():find("boss defeated", 1, true) ~= nil
+    local finalBoss = findKuramaBoss()
+    local finalSnapshot = nil
+    -- Never backfill against a newly spawned boss instance from the next round.
+    if finalBoss and finalBoss == KS.lastBossRef then
+        finalSnapshot = readKuramaHealth(finalBoss)
+    end
+    kuramaStatsFinishFight(reason, confirmedKill, finalSnapshot and finalSnapshot.current)
+    if S.kuramaAutoJoin and S.kuramaRepeatPending and S.kuramaMasterEnabled then
+        kuramaSetPhase("WAITING_FOR_NEXT_ROUND", "Boss round ended | auto-rejoin armed")
+        addLog("KURAMA AUTO LOOP: " .. tostring(reason) .. "; unified controller remains armed and will rejoin")
+    else
+        S.kuramaRepeatPending = false
+        S.kuramaMasterEnabled = false
+        S.kuramaPhase = "STOPPED"
+        if S.kuramaToggleSet then S.kuramaToggleSet(false) end
+        kuramaSetStatus("Boss round ended | automation stopped")
+        addLog("KURAMA: " .. tostring(reason) .. "; repeat mode is not armed")
+    end
+    kuramaStatsUpdateUI()
+end
+
+local function kuramaGetLiveBoss()
+    local boss = findKuramaBoss()
+    if not boss or not boss.Parent then return nil end
+    local hp = readKuramaHealth(boss)
+    if hp and hp.current > 0 then return boss, hp end
+    return nil, hp
+end
+
+local function kuramaStartCycleForLiveBoss()
+    local boss, hp = kuramaGetLiveBoss()
+    if not boss then return false end
+
+    S.kuramaJoinedAwaitingBoss = false
+    S.kuramaJoinConfirmedAt = 0
+    S.kuramaBossMissingSince = 0
+    if not S.kuramaJoinEquipSent then
+        if not kuramaPressSlot5() then
+            addLog("KURAMA AUTO LOOP: slot 5 input unavailable; join/farm controller will retry")
+            return false
+        end
+        S.kuramaJoinEquipSent = true
+        task.wait(0.25)
+    end
+    kuramaStatsBeginFight(boss, hp)
+    S.kuramaAuto = true
+    S.kuramaPhase = "FIGHTING"
+    if S.kuramaToggleSet then S.kuramaToggleSet(true) end
+    kuramaSetStatus("Live Kurama detected | Palm Rotation cycle starting")
+    addLog("KURAMA AUTO LOOP: live boss detected; slot 5 equipped and Palm Rotation resumed")
+    addLog("KURAMA AUTO LOOP: boss HP=" .. fmt(hp.current) .. "/" .. fmt(hp.maximum))
+    kuramaStatsUpdateUI()
+    return true
+end
+
+local function runKuramaCycle()
+    if not S.kuramaAuto then return end
+    S.kuramaPhase = "FIGHTING"
+    local cycleCharacter = LP.Character
+
+    local aliveHP = select(1, readLocalHealth())
+    local startingHumanoid = getLocalHumanoid()
+    if (aliveHP ~= nil and aliveHP <= 0) or not startingHumanoid or not cycleCharacter then
+        kuramaHandlePlayerDefeat("player defeated before combat cycle", cycleCharacter)
+        return
+    end
+
+    local boss = findKuramaBoss()
+    if not boss or not boss.Parent then
+        if S.kuramaAutoJoin and S.kuramaRepeatPending and S.kuramaMasterEnabled then
+            if not S.kuramaBossMissingSince or S.kuramaBossMissingSince <= 0 then S.kuramaBossMissingSince = os.clock() end
+            if os.clock() - S.kuramaBossMissingSince >= 4 then
+                addLog("KURAMA AUTO LOOP: boss model absent; handing control to unified join controller")
+                S.kuramaAuto = false
+                stopKuramaEvasion()
+                S.kuramaJoinedAwaitingBoss = false
+                S.kuramaJoinEquipSent = false
+                kuramaSetPhase("WAITING_FOR_NEXT_ROUND", "Boss absent | auto-join scanning")
+            else
+                kuramaSetPhase("CHECKING_BOSS", "Checking boss spawn...")
+            end
+            if os.clock() - (S.kuramaNoBossLogAt or 0) > 8 then
+                addLog("KURAMA AUTO LOOP: waiting for next join / boss spawn")
+                S.kuramaNoBossLogAt = os.clock()
+            end
+        else
+            kuramaSetPhase("WAITING_FOR_BOSS", "Waiting for Kurama...")
+        end
+        task.wait(0.4)
+        return
+    end
+    S.kuramaBossMissingSince = 0
+
+    local bossRoot = getKuramaRoot(boss)
+    local bossBefore = readKuramaHealth(boss)
+    local playerBefore = select(1, readLocalHealth())
+    if not bossRoot then
+        addLog("KURAMA: boss root temporarily unavailable; retrying")
+        task.wait(0.35)
+        return
+    end
+    kuramaStatsBeginFight(boss, bossBefore)
+    kuramaStatsSamplePlayerHP(playerBefore)
+
+    local shouldStop = kuramaEmergencyCheck()
+    if shouldStop then
+        S.kuramaAuto = false
+        kuramaDisarmRepeat("player HP emergency threshold")
+        if S.kuramaToggleSet then S.kuramaToggleSet(false) end
+        kuramaSetStatus("Emergency stop")
+        return
+    end
+
+    if S.kuramaAerialSkillsEnabled then
+        kuramaSetPhase("ATTACKING", "Aerial burst E/R/F...")
+        local aerialStatus, aerialCount = kuramaAerialSkillBurst(boss, true)
+        if aerialStatus == "player_defeated" or LP.Character ~= cycleCharacter
+            or not getLocalHumanoid() or getLocalHumanoid().Health <= 0 then
+            kuramaHandlePlayerDefeat("player defeated during aerial E/R/F burst", cycleCharacter)
+            return
+        end
+        if aerialStatus == "boss_defeated" then
+            kuramaPauseForNextRound("boss HP reached zero during aerial E/R/F burst")
+            return
+        end
+        if not S.kuramaAuto then return end
+        boss = findKuramaBoss() or boss
+        bossBefore = readKuramaHealth(boss) or bossBefore
+        if bossBefore and bossBefore.current <= 0 then
+            addLog("KURAMA DEFEATED: boss HP reached zero during aerial E/R/F burst")
+            kuramaPauseForNextRound("boss HP reached zero during aerial E/R/F burst")
+            return
+        end
+        addLog("KURAMA: aerial burst phase ended; returning to close-range Palm Rotation position")
+    end
+
+    kuramaSetPhase("ATTACKING", "Approaching Kurama...")
+    if not moveToKuramaAttackPosition(boss) then
+        addLog("KURAMA: failed to move into attack position; retrying")
+        task.wait(0.4)
+        return
+    end
+
+    if not kuramaCastX() then
+        S.kuramaAuto = false
+        kuramaDisarmRepeat("X input unavailable")
+        if S.kuramaToggleSet then S.kuramaToggleSet(false) end
+        kuramaSetStatus("Stopped: X input unavailable")
+        return
+    end
+
+    local castAt = os.clock()
+    local castDelay = math.max(0.2, tonumber(S.kuramaCastDelay) or 1.5)
+    task.wait(castDelay)
+    local characterAfterCast = LP.Character
+    local humanoidAfterCast = getLocalHumanoid()
+    if characterAfterCast ~= cycleCharacter or not humanoidAfterCast or humanoidAfterCast.Health <= 0 then
+        kuramaHandlePlayerDefeat("player defeated during cast", cycleCharacter)
+        return
+    end
+    local latestBoss = findKuramaBoss() or boss
+    local bossAfter = readKuramaHealth(latestBoss)
+    if bossBefore and bossAfter then
+        local damage = bossBefore.current - bossAfter.current
+        kuramaStatsRecordCast(damage, damage > 0, bossAfter.current)
+        if damage > 0 then
+            addLog(string.format("KURAMA HIT CONFIRMED: damage=%s HP=%s->%s", fmt(damage), fmt(bossBefore.current), fmt(bossAfter.current)))
+        else
+            addLog(string.format("KURAMA HIT UNCONFIRMED: HP=%s->%s source=%s", fmt(bossBefore.current), fmt(bossAfter.current), bossAfter.source))
+        end
+        if bossAfter.current <= 0 then
+            addLog("KURAMA DEFEATED: displayed boss HP reached zero")
+            kuramaPauseForNextRound("boss HP reached zero")
+            return
+        end
+    else
+        kuramaStatsRecordCast(nil, false, bossAfter and bossAfter.current or nil)
+        addLog("KURAMA HIT: boss HP could not be read before/after X")
+    end
+    kuramaStatsSamplePlayerHP(select(1, readLocalHealth()))
+
+    if not S.kuramaAuto then return end
+    if not startKuramaDodge(latestBoss) then
+        -- A transient no-floor/no-safe-corner condition is retryable. Do not
+        -- disarm repeat mode merely because one destination failed validation.
+        addLog("KURAMA DODGE: route initialized without an immediate landing; will retry validated corners")
+    end
+
+    local fallbackCooldown = math.max(1, math.min(120, tonumber(S.kuramaCooldown) or 12))
+    local detectedCooldown, cooldownMode = getKuramaCooldownPlan()
+    local minimumCooldownUntil = castAt + fallbackCooldown
+    local finishAt
+    if cooldownMode == "ui" then
+        finishAt = math.max(minimumCooldownUntil, os.clock() + detectedCooldown)
+    else
+        finishAt = minimumCooldownUntil
+    end
+    local lastPlayerHP = select(1, readLocalHealth())
+    local lastSecond = -1
+    local lastDistanceLog = 0
+    local nextCooldownScanAt = os.clock() + 0.35
+    local uiMissingSince = nil
+    local prematureReadyLogged = false
+    kuramaSetPhase("EVADING_COOLDOWN", string.format(
+        "Escape route | minimum cooldown %.1fs (%s)",
+        fallbackCooldown, cooldownMode == "ui" and "UI + minimum guard" or "fallback guard"
+    ))
+    addLog(string.format(
+        "KURAMA COOLDOWN GUARD: cannot return to attack position before %.2fs after X (deadline in %.2fs)",
+        fallbackCooldown, math.max(0, minimumCooldownUntil - os.clock())
+    ))
+
+    while S.kuramaAuto do
+        local currentCharacter = LP.Character
+        local currentHumanoid = getLocalHumanoid()
+        if currentCharacter ~= cycleCharacter or not currentHumanoid or currentHumanoid.Health <= 0 then
+            kuramaHandlePlayerDefeat("player defeated during cooldown", cycleCharacter)
+            break
+        end
+
+        local liveBoss = findKuramaBoss()
+        if not liveBoss or not liveBoss.Parent then
+            addLog("KURAMA AUTO LOOP: boss model removed during cooldown")
+            kuramaPauseForNextRound("boss model removed during cooldown")
+            break
+        end
+        boss = liveBoss
+        local cooldownBossHP = readKuramaHealth(boss)
+        if cooldownBossHP and cooldownBossHP.current <= 0 then
+            addLog("KURAMA DEFEATED: boss HP reached zero during cooldown")
+            kuramaPauseForNextRound("boss HP reached zero during cooldown")
+            break
+        end
+
+        local now = os.clock()
+        if S.kuramaCooldownAuto and now >= nextCooldownScanAt then
+            nextCooldownScanAt = now + 0.35
+            local cooldownInfo = scanPalmRotationCooldownUI(false)
+            if cooldownInfo then
+                uiMissingSince = nil
+                if cooldownInfo.ready then
+                    if now >= minimumCooldownUntil then
+                        finishAt = now
+                        cooldownMode = "ui-confirmed"
+                    else
+                        finishAt = math.max(finishAt, minimumCooldownUntil)
+                        cooldownMode = "fallback-guarded"
+                        if not prematureReadyLogged then
+                            prematureReadyLogged = true
+                            addLog(string.format(
+                                "KURAMA COOLDOWN GUARD: ignored early Ready signal; %.2fs minimum lockout remains",
+                                math.max(0, minimumCooldownUntil - now)
+                            ))
+                        end
+                    end
+                elseif cooldownInfo.remaining ~= nil then
+                    -- A timer may extend the lockout, never shorten the configured
+                    -- cast-relative minimum. This prevents stale/early UI values
+                    -- from pulling the character back into Kurama.
+                    finishAt = math.max(minimumCooldownUntil, now + cooldownInfo.remaining)
+                    cooldownMode = "ui-guarded"
+                end
+            elseif cooldownMode == "ui" or cooldownMode == "ui-guarded" or cooldownMode == "ui-confirmed" then
+                if not uiMissingSince then uiMissingSince = now end
+                if now - uiMissingSince >= 1.5 then
+                    cooldownMode = "fallback-guarded"
+                    finishAt = math.max(now, minimumCooldownUntil)
+                    addLog(string.format(
+                        "KURAMA COOLDOWN: exact Palm timer disappeared; holding until cast-relative %.1fs minimum",
+                        fallbackCooldown
+                    ))
+                end
+            end
+        end
+
+        local remaining = math.max(0, finishAt - now)
+        if remaining <= 0 then break end
+        local second = math.ceil(remaining)
+        if second ~= lastSecond then
+            lastSecond = second
+            local modeLabel = (cooldownMode == "ui" or cooldownMode == "ui-guarded" or cooldownMode == "ui-confirmed")
+                and "UI+min" or "min-lockout"
+            kuramaSetStatus(string.format("Escape | Palm Rotation in %ds [%s]", second, modeLabel))
+        end
+
+        local dodgeOK, distance, refreshedBoss = updateKuramaDodge(boss)
+        if refreshedBoss and refreshedBoss ~= boss then boss = refreshedBoss end
+        if dodgeOK == false then
+            addLog("KURAMA DODGE: player Humanoid is defeated; preserving repeat controller")
+            kuramaHandlePlayerDefeat("player defeated during dodge", cycleCharacter)
+            break
+        end
+        if distance and os.clock() - lastDistanceLog >= 2 then
+            lastDistanceLog = os.clock()
+            addLog(string.format("KURAMA DODGE: actual distance %.1f studs from live boss", distance))
+        end
+
+        local playerNow = select(1, readLocalHealth())
+        if playerNow and lastPlayerHP and playerNow < lastPlayerHP then
+            addLog(string.format("KURAMA DODGE DAMAGE: player HP %s->%s (lost %s)", fmt(lastPlayerHP), fmt(playerNow), fmt(lastPlayerHP - playerNow)))
+        end
+        if playerNow then lastPlayerHP = playerNow end
+        kuramaStatsSamplePlayerHP(playerNow)
+
+        local emergency = kuramaEmergencyCheck()
+        if emergency then
+            S.kuramaAuto = false
+            kuramaDisarmRepeat("player HP emergency threshold during dodge")
+            if S.kuramaToggleSet then S.kuramaToggleSet(false) end
+            kuramaSetStatus("Emergency stop")
+            break
+        end
+        task.wait(0.12)
+    end
+
+    stopKuramaEvasion()
+    if S.kuramaAuto then
+        local playerAfter = select(1, readLocalHealth())
+        kuramaStatsSamplePlayerHP(playerAfter)
+        if playerBefore and playerAfter then
+            addLog(string.format("KURAMA CYCLE: player HP start=%s now=%s", fmt(playerBefore), fmt(playerAfter)))
+        end
+        addLog("KURAMA: cooldown complete; next Palm Rotation cycle")
+        kuramaSetPhase("FIGHTING", "Cooldown complete | next Palm Rotation")
+        task.wait(0.15)
+    end
+end
+
+task.spawn(function()
+    while true do
+        if S.kuramaAuto and not S.kuramaBusy then
+            S.kuramaBusy = true
+            local ok, err = pcall(runKuramaCycle)
+            S.kuramaBusy = false
+            if not ok then
+                addLog("KURAMA ERROR: " .. tostring(err))
+                S.kuramaAuto = false
+                stopKuramaEvasion()
+                S.kuramaRuntimeErrorCount = (S.kuramaRuntimeErrorCount or 0) + 1
+                if S.kuramaRespawnPending and S.kuramaMasterEnabled and S.kuramaRepeatPending then
+                    kuramaSetPhase("WAITING_FOR_RESPAWN", "Auto farm ON | waiting for respawn...")
+                    addLog("KURAMA RECOVERY: death detected; waiting for respawn instead of disarming")
+                elseif S.kuramaMasterEnabled and S.kuramaRepeatPending and S.kuramaRuntimeErrorCount < 4 then
+                    S.kuramaPhase = "RECOVERING"
+                    kuramaSetStatus("Recovering after runtime error...")
+                    addLog("KURAMA RECOVERY: keeping unified controller armed; retry " .. tostring(S.kuramaRuntimeErrorCount) .. "/3")
+                else
+                    kuramaDisarmRepeat("runtime error limit reached or controller not armed")
+                    if S.kuramaToggleSet then S.kuramaToggleSet(false) end
+                    kuramaSetStatus("Stopped: repeated error")
+                end
+            else
+                S.kuramaRuntimeErrorCount = 0
+            end
+        else
+            task.wait(0.25)
+        end
+    end
+end)
+
+
+-- Persistent repeat controller: join, wait for a live Kurama, farm, then rejoin after defeat.
+task.spawn(function()
+    while true do
+        if S.kuramaMasterEnabled and S.kuramaAutoJoin and S.kuramaRepeatPending and not S.kuramaAuto and not S.kuramaJoinBusy then
+            S.kuramaJoinBusy = true
+            local ok, action = pcall(function()
+                -- After death, wait for an entirely new character with a living
+                -- HumanoidRootPart. Do not start movement or boss combat while the
+                -- old character is dead or the new character is still loading.
+                if S.kuramaRespawnPending then
+                    local character = LP.Character
+                    local hum = character and character:FindFirstChildOfClass("Humanoid")
+                    local root = character and character:FindFirstChild("HumanoidRootPart")
+                    local isNewCharacter = character and character ~= S.kuramaDeadCharacter
+                    if not (isNewCharacter and hum and hum.Health > 0 and root and root:IsA("BasePart")) then
+                        if os.clock() - (S.kuramaRespawnLastLogAt or 0) >= 5 then
+                            S.kuramaRespawnLastLogAt = os.clock()
+                            kuramaSetPhase("WAITING_FOR_RESPAWN", "Auto farm ON | waiting for respawn...")
+                            addLog("KURAMA RESPAWN: waiting for new living character; repeat controller remains armed")
+                        end
+                        return "waiting_for_respawn"
+                    end
+
+                    local readyAt = S.kuramaRespawnCharacterAt or 0
+                    if readyAt > 0 and os.clock() - readyAt < 0.9 then
+                        task.wait(0.9 - (os.clock() - readyAt))
+                    else
+                        task.wait(0.25)
+                    end
+                    if LP.Character ~= character then return "waiting_for_respawn" end
+                    hum = character:FindFirstChildOfClass("Humanoid")
+                    root = character:FindFirstChild("HumanoidRootPart")
+                    if not (hum and hum.Health > 0 and root and root:IsA("BasePart")) then
+                        return "waiting_for_respawn"
+                    end
+
+                    S.kuramaRespawnPending = false
+                    S.kuramaDeadCharacter = nil
+                    S.kuramaRespawnCharacter = nil
+                    S.kuramaRespawnCharacterAt = 0
+                    S.kuramaRespawnLastLogAt = 0
+                    S.kuramaMustRejoinAfterRespawn = true
+                    S.kuramaJoinedAwaitingBoss = false
+                    S.kuramaJoinConfirmedAt = 0
+                    S.kuramaJoinEquipSent = false
+                    kuramaSetPhase("RESPAWNED_REJOINING", "Respawned | rejoining World Boss...")
+                    addLog("KURAMA RESPAWN: new character is alive; re-equipping slot 5 and resuming auto farm")
+                    return "respawn_ready"
+                end
+
+                -- A respawn must perform a fresh join interaction before combat
+                -- resumes, even if a stale boss model remains in Workspace.
+                if S.kuramaMustRejoinAfterRespawn then
+                    kuramaSetPhase("JOINING", "Respawned | rejoining World Boss...")
+                    local joinedAfterRespawn = runWorldBossJoinAttempt()
+                    if not joinedAfterRespawn then return "respawn_join_retry" end
+                    S.kuramaMustRejoinAfterRespawn = false
+                    S.kuramaJoinedAwaitingBoss = true
+                    S.kuramaJoinConfirmedAt = os.clock()
+                    S.kuramaJoinWaitLogAt = 0
+                    addLog("KURAMA RESPAWN: World Boss rejoin confirmed; waiting for live Kurama")
+                    if kuramaStartCycleForLiveBoss() then return "cycle_started" end
+                    return "respawn_joined"
+                end
+
+                -- If a live boss already exists, start combat directly instead of
+                -- walking back to the join prompt unnecessarily.
+                local liveBoss = kuramaGetLiveBoss()
+                if liveBoss then
+                    if kuramaStartCycleForLiveBoss() then return "cycle_started" end
+                end
+
+                if S.kuramaJoinedAwaitingBoss then
+                    local waitFor = math.max(8, (tonumber(S.kuramaJoinInterval) or 4) * 3)
+                    if os.clock() - (S.kuramaJoinConfirmedAt or 0) < waitFor then
+                        if os.clock() - (S.kuramaJoinWaitLogAt or 0) >= 5 then
+                            S.kuramaJoinWaitLogAt = os.clock()
+                            addLog("KURAMA AUTO LOOP: joined; waiting for next live boss to spawn")
+                        end
+                        kuramaSetPhase("WAITING_FOR_BOSS", "Joined | waiting for next Kurama...")
+                        return "waiting_for_boss"
+                    end
+                    addLog("KURAMA AUTO LOOP: no live boss appeared after join; retrying World Boss interaction")
+                    S.kuramaJoinedAwaitingBoss = false
+                    S.kuramaJoinConfirmedAt = 0
+                    S.kuramaJoinEquipSent = false
+                end
+
+                kuramaSetPhase("JOINING", "Finding World Boss join prompt...")
+                local joined = runWorldBossJoinAttempt()
+                if joined then
+                    S.kuramaJoinedAwaitingBoss = true
+                    S.kuramaJoinConfirmedAt = os.clock()
+                    S.kuramaJoinWaitLogAt = 0
+                    addLog("KURAMA AUTO LOOP: join confirmed; waiting for live Kurama")
+                    if kuramaStartCycleForLiveBoss() then
+                        return "cycle_started"
+                    end
+                    return "joined_waiting"
+                end
+                return "retry"
+            end)
+            S.kuramaJoinBusy = false
+
+            if not ok then
+                addLog("KURAMA AUTO JOIN ERROR: " .. tostring(action) .. "; repeat controller will retry")
+            elseif action == "cycle_started" then
+                addLog("KURAMA AUTO LOOP: Palm Rotation farming resumed")
+            end
+            local retryDelay = math.max(2, tonumber(S.kuramaJoinInterval) or 4)
+            if action == "waiting_for_respawn" or action == "respawn_ready" then
+                retryDelay = 0.5
+            elseif action == "respawn_join_retry" then
+                retryDelay = 1.5
+            elseif action == "respawn_joined" then
+                retryDelay = 0.75
+            end
+            task.wait(retryDelay)
+        else
+            task.wait(0.3)
+        end
+    end
+end)
+
+-- ============ END KURAMA PALM ROTATION CYCLE ============
+
+
+-- ============ END SPAWNED MOB DIAGNOSTICS ============'' '
+
+
+local farmAcc = 0
+RunService.Heartbeat:Connect(function(dt)
+    if not S.farmOn or S.questAuto or S.caseAuto or S.fruitAuto or S.mobAuto or S.kuramaAuto or S.kuramaAutoJoin then
+        farmAcc = 0
+        return
+    end
+    farmAcc = farmAcc + dt
+    if farmAcc < S.farmInterval then return end
+    farmAcc = 0
+    pcall(farmOnce)
+end)
+
+local function findNPC(name)
+    local npcs = Workspace:FindFirstChild("NPCs")
+    if not npcs then return nil end
+    return npcs:FindFirstChild(name)
+end
+
+local function npcPosition(npc)
+    if not npc then return nil end
+    local r = npc:FindFirstChild("HumanoidRootPart") or npc.PrimaryPart
+    if r and r:IsA("BasePart") then return r.Position end
+    for _, d in ipairs(npc:GetDescendants()) do
+        if d:IsA("BasePart") then return d.Position end
+    end
+    return nil
+end
+
+local function interactNPCByName(name)
+    local npc = findNPC(name)
+    if not npc then addLog("NPC not found: " .. name); return false end
+    local pos = npcPosition(npc)
+    if not pos then addLog(name .. " no position"); return false end
+    local h = hrp()
+    if not h then return false end
+    h.Anchored = false
+    h.CFrame = CFrame.new(pos + Vector3.new(0, 0, 5))
+    task.wait(0.35)
+
+    local promptFired = false
+    local t0 = os.clock()
+    while os.clock() - t0 < 2.0 and not promptFired do
+        for _, d in ipairs(npc:GetDescendants()) do
+            if d:IsA("ProximityPrompt") then
+                local ok = pcall(function() fireproximityprompt(d) end)
+                if ok then addLog(name .. " prompt fired"); promptFired = true end
+            elseif d:IsA("ClickDetector") then
+                local ok = pcall(function() fireclickdetector(d) end)
+                if ok then addLog(name .. " click fired"); promptFired = true end
+            end
+        end
+        if not promptFired then task.wait(0.15) end
+    end
+
+    if not promptFired then
+        local rsp = ReplicatedStorage:FindFirstChild("RSPackage")
+        local rem = rsp and rsp:FindFirstChild("Remotes")
+        local io = rem and rem:FindFirstChild("InteractiveObjects")
+        local rf = io and io:FindFirstChild("RemoteFunction")
+        if rf and rf:IsA("RemoteFunction") then
+            for _, args in ipairs({{name}, {"Talk", name}, {"Interact", name}, {"TalkTo", name}}) do
+                pcall(function() rf:InvokeServer(table.unpack(args)) end)
+            end
+            addLog("tried InteractiveObjects.RF with " .. name)
+        end
+        local cam = Workspace.CurrentCamera
+        local vp = (cam and cam.ViewportSize) or Vector2.new(800, 600)
+        pcall(function()
+            VirtualUser:CaptureController()
+            VirtualUser:Button1Down(Vector2.new(vp.X / 2, vp.Y / 2))
+            task.wait(0.05)
+            VirtualUser:Button1Up(Vector2.new(vp.X / 2, vp.Y / 2))
+        end)
+    end
+    return promptFired
+end
+
+task.spawn(function()
+    while true do
+        if S.boomOn and not S.questAuto and not S.caseAuto and not S.fruitAuto and not S.mobAuto and not S.kuramaAuto and not S.kuramaAutoJoin then
+            pcall(interactNPCByName, "Boom")
+            task.wait(S.boomInterval)
+        else
+            task.wait(0.3)
+        end
+    end
+end)
+
+local function isShown(d)
+    local p = d
+    while p do
+        if p:IsA("GuiObject") and not p.Visible then return false end
+        if p:IsA("LayerCollector") then return p.Enabled end
+        p = p.Parent
+    end
+    return false
+end
+
+-- Collect every visible quest text object, excluding this panel.
+local function collectQuestTexts()
+    local pg = LP:FindFirstChild("PlayerGui")
+    local out = {}
+    if not pg then return out end
+    for _, d in ipairs(pg:GetDescendants()) do
+        if (d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox"))
+            and not (S.gui and d:IsDescendantOf(S.gui)) and isShown(d) then
+            local txt = tostring(d.Text or "")
+            txt = txt:gsub("<[^>]->", "")
+            txt = txt:gsub("[%c]", " ")
+            txt = txt:gsub("%s+", " ")
+            if #txt > 2 and #txt < 300 then
+                out[#out + 1] = {text = txt, path = d:GetFullName()}
+            end
+        end
+    end
+    return out
+end
+
+-- Parses quest text such as:
+-- "Train 1B Physical Strength 277.2k/1B"
+-- The displayed progress fraction is authoritative when present.
+local function parseQuestTexts(texts)
+    local entries, seen, source = {}, {}, nil
+    local killTarget = nil
+
+    local function add(stat, target, progress)
+        local key = stat .. ":" .. tostring(target or 0)
+        local existing = seen[key]
+        if not existing then
+            local entry = {stat = stat, target = target, progress = progress}
+            seen[key] = entry
+            entries[#entries + 1] = entry
+        elseif progress ~= nil then
+            existing.progress = progress
+        end
+    end
+
+    for _, t in ipairs(texts) do
+        local original = tostring(t.text or "")
+        local low = original:lower()
+        local trainPos = low:find("train", 1, true)
+
+        if trainPos then
+            local after = original:sub(trainPos + 5)
+            local lowAfter = after:lower()
+            local displayedProgress, displayedTarget = parseProgressPair(after)
+
+            for _, pat in ipairs(STAT_ALIASES) do
+                local needle, stat = pat[1], pat[2]
+                local pos = 1
+                while true do
+                    local i, j = lowAfter:find(needle, pos, true)
+                    if not i then break end
+                    local beforeC = i > 1 and lowAfter:sub(i - 1, i - 1) or " "
+                    local afterC = j < #lowAfter and lowAfter:sub(j + 1, j + 1) or " "
+                    local validStart = not beforeC:match("%a")
+                    local validEnd = not afterC:match("%a")
+
+                    if validStart and validEnd then
+                        local target = displayedTarget
+                        if not target then
+                            local chunk = after:sub(1, i - 1)
+                            local lastNum = nil
+                            for m in chunk:gmatch("(%d[%d,%.]*%s*[%a]*)") do
+                                lastNum = m
+                            end
+                            if lastNum then target = parseNum(lastNum) end
+                        end
+                        if not target then
+                            local nextNumber = after:sub(j + 1):match("^%s*([%d,%.]+%s*[%a]*)")
+                            if nextNumber then target = parseNum(nextNumber) end
+                        end
+                        if target and target > 0 then
+                            add(stat, target, displayedProgress)
+                            source = source or original
+                        end
+                    end
+                    pos = j + 1
+                end
+            end
+        end
+
+        local foe = low:match("defeat%s+%d+%s+(.+)")
+                 or low:match("kill%s+%d+%s+(.+)")
+                 or low:match("beat%s+%d+%s+(.+)")
+        if foe then
+            foe = foe:gsub("%s*%d+/%d+.*$", "")
+            foe = foe:gsub("[%p]+$", ""):gsub("%s+$", "")
+            if foe:find("dumm", 1, true) then killTarget = "Dummy" end
+
+            local folders = {}
+            local npcs = Workspace:FindFirstChild("NPCs")
+            local scriptable = Workspace:FindFirstChild("Scriptable")
+            local mobs = scriptable and scriptable:FindFirstChild("SpawnedMobs")
+            if npcs then folders[#folders + 1] = npcs end
+            if mobs then folders[#folders + 1] = mobs end
+            local dummies = Workspace:FindFirstChild("Dummies")
+            if dummies then folders[#folders + 1] = dummies end
+
+            for _, folder in ipairs(folders) do
+                for _, model in ipairs(folder:GetChildren()) do
+                    if foe:find(model.Name:lower(), 1, true) or model.Name:lower():find(foe, 1, true) then
+                        killTarget = model.Name
+                    end
+                end
+            end
+            if not killTarget then killTarget = foe end
+        end
+    end
+
+    if #entries > 0 then
+        local flat = {}
+        for _, e in ipairs(entries) do flat[#flat + 1] = e.stat end
+        return {type = "train", entries = entries, stats = flat, sourceLine = source}
+    end
+    if killTarget then return {type = "kill", target = killTarget} end
+    return nil
+end
+
+local QS = {key = nil, idx = 1, baseline = {}}
+
+local function updateGoalLabel(goal)
+    if not S.questGoalLabel then return end
+    if not goal then
+        S.questGoalLabel.Text = "goal: none parsed"
+        if S.questParsedLabel then S.questParsedLabel.Text = "" end
+        return
+    end
+    if goal.type == "train" then
+        local parts = {}
+        for _, e in ipairs(goal.entries) do
+            parts[#parts + 1] = e.stat .. (e.target and (" " .. fmt(e.target)) or "")
+        end
+        local curEntry = goal.entries[QS.idx]
+        S.questGoalLabel.Text = string.format("goal: %s  (%d/%d now %s)",
+            table.concat(parts, " -> "), QS.idx, #goal.entries,
+            curEntry and curEntry.stat or "?")
+        if S.questParsedLabel then
+            S.questParsedLabel.Text = "line: " .. (goal.sourceLine or "?"):sub(1, 60)
+        end
+    elseif goal.type == "kill" then
+        S.questGoalLabel.Text = "goal: defeat " .. goal.target
+        if S.questParsedLabel then S.questParsedLabel.Text = "" end
+    end
+end
+
+local function runQuestCycle()
+    local texts = collectQuestTexts()
+    local goal = parseQuestTexts(texts)
+    S.questGoal = goal
+
+    if S.questFarm and not (goal and goal.type == "kill") then
+        S.questFarm = false
+        S.farmOn = false
+        addLog("quest farm stopped")
+    end
+
+    if goal and goal.type == "train" and #goal.entries > 0 then
+        local kp = {}
+        for _, e in ipairs(goal.entries) do
+            kp[#kp + 1] = e.stat .. ":" .. tostring(e.target or 0)
+        end
+        local key = table.concat(kp, ",")
+        if QS.key ~= key then
+            QS.key = key
+            QS.idx = 1
+            QS.baseline = {}
+            addLog("quest sequence: " .. key)
+        end
+        if QS.idx > #goal.entries then
+            QS.idx = 1
+            QS.baseline = {}
+        end
+
+        local entry = goal.entries[QS.idx]
+        local stat = entry.stat
+        local target = entry.target
+        statsCache.t = -999
+        local cur = readStatsCached()[stat] or 0
+
+        if QS.baseline[stat] == nil then QS.baseline[stat] = cur end
+
+        local progress, progressSource
+        if type(entry.progress) == "number" then
+            progress = entry.progress
+            progressSource = "UI"
+        else
+            progress = cur - QS.baseline[stat]
+            progressSource = "stat delta"
+        end
+
+        local done
+        if target then
+            done = progress >= target - 0.5
+        else
+            done = progress >= 1
+        end
+        if done then
+            addLog(string.format("QUEST COMPLETE: %s | %s / %s | %s",
+                stat, fmt(progress), target and fmt(target) or "?", progressSource))
+            QS.baseline[stat] = nil
+            QS.idx = QS.idx + 1
+            if QS.idx > #goal.entries then
+                QS.idx = 1
+                QS.baseline = {}
+                addLog("quest sequence complete")
+            end
+            updateGoalLabel(goal)
+            return true
+        end
+
+        if stat == "Sword" then
+            if S.autoSword then equipBestSword() end
+            if not trainSwordViaDummy() then
+                addLog("quest Sword: no dummy or sword hit part")
+            end
+        else
+            local moved = tpBestForStat(stat)
+            if moved then
+                task.wait(0.2)
+                trainOnce(stat)
+            else
+                addLog("QUEST ERROR: no training pad or character root for " .. stat)
+            end
+        end
+
+        local remaining = target and math.max(0, target - progress) or nil
+        addLog(string.format("QUEST: %s | %d/%d | progress %s | remaining %s | source %s",
+            stat, QS.idx, #goal.entries, fmt(progress),
+            remaining and fmt(remaining) or "?", progressSource))
+        updateGoalLabel(goal)
+        return true
+
+    elseif goal and goal.type == "kill" then
+        addLog("quest -> defeat " .. goal.target)
+        if not S.farmOn then S.questFarm = true end
+        S.farmOn = true
+        S.farmName = goal.target
+        local ok = farmOnce(true)
+        if not ok then addLog("quest kill target not found/alive: " .. goal.target) end
+        updateGoalLabel(goal)
+        return true
+    end
+
+    updateGoalLabel(goal)
+    if not goal then
+        addLog("quest: no supported quest line detected; use Dump text")
+    end
+    return false
+end
+
+task.spawn(function()
+    local lastQuestError = nil
+    while true do
+        if S.questAuto and not S.caseAuto and not S.fruitAuto and not S.mobAuto and not S.kuramaAuto and not S.kuramaAutoJoin then
+            local ok, err = pcall(runQuestCycle)
+            if not ok then
+                local message = tostring(err)
+                if message ~= lastQuestError then
+                    addLog("QUEST CYCLE ERROR: " .. message)
+                    lastQuestError = message
+                end
+            else
+                lastQuestError = nil
+            end
+            task.wait(math.max(0.5, tonumber(S.questInterval) or 1.5))
+        else
+            task.wait(0.4)
+        end
+    end
+end)
+
+local function dumpQuestTexts()
+    local texts = collectQuestTexts()
+    addLog("== QUEST TEXTS (" .. #texts .. ") ==")
+    local n = 0
+    for _, t in ipairs(texts) do
+        local low = t.text:lower()
+        local relevant = low:find("train") or low:find("defeat") or low:find("kill")
+            or low:find("quest") or low:find("beat")
+        if relevant then
+            n = n + 1
+            if n > 40 then addLog("...cap"); break end
+            addLog("  [" .. t.path:sub(-55) .. "] " .. t.text:gsub("\n", " "):sub(1, 120))
+        end
+    end
+    local goal = parseQuestTexts(texts)
+    if goal and goal.type == "train" then
+        local parts = {}
+        for _, e in ipairs(goal.entries) do
+            parts[#parts + 1] = e.stat .. (e.target and (" " .. fmt(e.target)) or " ?")
+                .. (e.progress and (" [" .. fmt(e.progress) .. "/" .. fmt(e.target or 0) .. "]") or "")
+        end
+        addLog("PARSED train: " .. table.concat(parts, " -> ") .. " | src: " .. tostring(goal.sourceLine))
+    elseif goal and goal.type == "kill" then
+        addLog("PARSED kill: " .. goal.target)
+    else
+        addLog("PARSED: nil")
+    end
+end
+
+-- ============ CHIKARA CASE COLLECTOR ============
+-- Known crate layouts:
+--   Workspace.Scriptable.ChikaraBoxes.ChikaraCrate.ClickBox
+--   Workspace.MouseIgnore.ChikaraCrate.ClickBox (legacy layout)
+-- ChikaraSpawners is retained as a fallback, but may be an empty folder.
+
+local function compactCaseName(name)
+    return tostring(name or ""):lower():gsub("[^%w]", "")
+end
+
+local function isCaseName(name)
+    local n = compactCaseName(name)
+    return n:find("chikaracrate", 1, true) ~= nil
+        or n:find("chikarabox", 1, true) ~= nil
+        or n:find("chikaracase", 1, true) ~= nil
+end
+
+local function getCaseFolder()
+    local scriptable = Workspace:FindFirstChild("Scriptable")
+    local boxes = scriptable and scriptable:FindFirstChild("ChikaraBoxes")
+    if boxes then return boxes end
+
+    local mouseIgnore = Workspace:FindFirstChild("MouseIgnore")
+    local legacy = mouseIgnore and mouseIgnore:FindFirstChild("ChikaraCrate")
+    if legacy then return mouseIgnore end
+
+    return Workspace:FindFirstChild("ChikaraSpawners")
+end
+
+local function findClickBox(obj)
+    if not obj then return nil end
+    if obj.Name == "ClickBox" and obj:IsA("BasePart") then return obj end
+    local clickBox = obj:FindFirstChild("ClickBox", true)
+    if clickBox and clickBox:IsA("BasePart") then return clickBox end
+    return nil
+end
+
+local function getCaseRoot(obj)
+    if not obj then return nil end
+
+    -- ClickBox is the actual interaction point used by Chikara crates.
+    local clickBox = findClickBox(obj)
+    if clickBox then return clickBox end
+
+    if obj:IsA("BasePart") then return obj end
+
+    if obj:IsA("Model") then
+        local root = obj:FindFirstChild("HumanoidRootPart") or obj.PrimaryPart
+        if root and root:IsA("BasePart") then return root end
+    end
+
+    for _, d in ipairs(obj:GetDescendants()) do
+        if d:IsA("BasePart") then return d end
+    end
+    return nil
+end
+
+local function getCaseCandidates()
+    local out, seen = {}, {}
+    local h = hrp()
+
+    local function addCandidate(obj, source)
+        if not obj or seen[obj] or obj == LP.Character then return end
+        if not (obj:IsA("Model") or obj:IsA("BasePart")) then return end
+
+        local root = getCaseRoot(obj)
+        if not (root and root.Parent) then return end
+
+        seen[obj] = true
+        local dist = h and (root.Position - h.Position).Magnitude or math.huge
+        out[#out + 1] = {
+            object = obj,
+            root = root,
+            distance = dist,
+            source = source or "Workspace scan"
+        }
+    end
+
+    -- Current known layout: Workspace.Scriptable.ChikaraBoxes.ChikaraCrate
+    local scriptable = Workspace:FindFirstChild("Scriptable")
+    local boxes = scriptable and scriptable:FindFirstChild("ChikaraBoxes")
+    if boxes then
+        for _, obj in ipairs(boxes:GetChildren()) do
+            addCandidate(obj, "Workspace.Scriptable.ChikaraBoxes")
+        end
+    end
+
+    -- Legacy layout: Workspace.MouseIgnore.ChikaraCrate
+    local mouseIgnore = Workspace:FindFirstChild("MouseIgnore")
+    if mouseIgnore then
+        local legacy = mouseIgnore:FindFirstChild("ChikaraCrate")
+        if legacy then addCandidate(legacy, "Workspace.MouseIgnore") end
+        for _, obj in ipairs(mouseIgnore:GetDescendants()) do
+            if isCaseName(obj.Name) then
+                if obj:IsA("Model") or obj:IsA("BasePart") then
+                    addCandidate(obj, "Workspace.MouseIgnore descendant")
+                else
+                    local parent = obj:FindFirstAncestorWhichIsA("Model")
+                    if parent then addCandidate(parent, "Workspace.MouseIgnore descendant") end
+                end
+            end
+        end
+    end
+
+    -- Recursive fallback for the previously assumed folder.
+    local spawners = Workspace:FindFirstChild("ChikaraSpawners")
+    if spawners then
+        for _, obj in ipairs(spawners:GetDescendants()) do
+            if isCaseName(obj.Name) then
+                if obj:IsA("Model") or obj:IsA("BasePart") then
+                    addCandidate(obj, "Workspace.ChikaraSpawners")
+                else
+                    local parent = obj:FindFirstAncestorWhichIsA("Model")
+                    if parent then addCandidate(parent, "Workspace.ChikaraSpawners") end
+                end
+            end
+        end
+    end
+
+    -- Last fallback: locate named crate objects anywhere in Workspace.
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if isCaseName(obj.Name) then
+            if obj:IsA("Model") or obj:IsA("BasePart") then
+                addCandidate(obj, "Workspace full scan")
+            else
+                local parent = obj:FindFirstAncestorWhichIsA("Model")
+                if parent then addCandidate(parent, "Workspace full scan") end
+            end
+        end
+    end
+
+    table.sort(out, function(a, b)
+        return a.distance < b.distance
+    end)
+    return out, getCaseFolder()
+end
+
+local function countCaseInteractions(obj)
+    local prompts, clicks = 0, 0
+    if obj:IsA("ProximityPrompt") then prompts = prompts + 1 end
+    if obj:IsA("ClickDetector") then clicks = clicks + 1 end
+    for _, d in ipairs(obj:GetDescendants()) do
+        if d:IsA("ProximityPrompt") then prompts = prompts + 1 end
+        if d:IsA("ClickDetector") then clicks = clicks + 1 end
+    end
+    return prompts, clicks
+end
+
+local function logNearbyModels()
+    local h = hrp()
+    if not h then
+        addLog("CASES DIAG: no HumanoidRootPart; cannot inspect nearby objects")
+        return
+    end
+
+    local nearby = {}
+    local character = LP.Character
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA("Model") and not (character and obj:IsDescendantOf(character))
+            and not (S.gui and obj:IsDescendantOf(S.gui)) then
+            local root = getCaseRoot(obj)
+            if root and root.Parent then
+                local dist = (root.Position - h.Position).Magnitude
+                if dist <= 80 then
+                    nearby[#nearby + 1] = {
+                        object = obj,
+                        root = root,
+                        distance = dist
+                    }
+                end
+            end
+        end
+    end
+
+    table.sort(nearby, function(a, b)
+        return a.distance < b.distance
+    end)
+
+    addLog("CASES DIAG: nearest Workspace models within 80 studs:")
+    local cap = math.min(#nearby, 15)
+    for i = 1, cap do
+        local c = nearby[i]
+        local prompts, clicks = countCaseInteractions(c.object)
+        addLog(string.format(
+            "  near#%d %s <%s> path=%s dist=%.1f ClickBox=%s prompt=%d click=%d",
+            i, c.object.Name, c.object.ClassName,
+            c.object:GetFullName():sub(-100), c.distance,
+            tostring(findClickBox(c.object) ~= nil), prompts, clicks
+        ))
+    end
+    if #nearby == 0 then
+        addLog("  no Model roots found within 80 studs")
+    end
+end
+
+local function scanCaseObjects()
+    local candidates = getCaseCandidates()
+    local scriptable = Workspace:FindFirstChild("Scriptable")
+    local boxes = scriptable and scriptable:FindFirstChild("ChikaraBoxes")
+    local mouseIgnore = Workspace:FindFirstChild("MouseIgnore")
+    local spawners = Workspace:FindFirstChild("ChikaraSpawners")
+
+    addLog("== CHIKARA CASE SCAN v16 ==")
+    addLog("Scriptable.ChikaraBoxes=" .. tostring(boxes ~= nil)
+        .. " children=" .. tostring(boxes and #boxes:GetChildren() or 0))
+    addLog("MouseIgnore=" .. tostring(mouseIgnore ~= nil)
+        .. " ChikaraCrate=" .. tostring(mouseIgnore and mouseIgnore:FindFirstChild("ChikaraCrate") ~= nil))
+    addLog("ChikaraSpawners=" .. tostring(spawners ~= nil)
+        .. " children=" .. tostring(spawners and #spawners:GetChildren() or 0))
+    addLog("Workspace named-case candidates=" .. tostring(#candidates))
+
+    for i = 1, math.min(#candidates, 40) do
+        local c = candidates[i]
+        local prompts, clicks = countCaseInteractions(c.object)
+        addLog(string.format(
+            "  #%d %s <%s> via=%s path=%s root=%s dist=%s ClickBox=%s prompt=%d click=%d pos=(%.1f,%.1f,%.1f)",
+            i, c.object.Name, c.object.ClassName, c.source,
+            c.object:GetFullName():sub(-100), c.root.Name, fmt(c.distance),
+            tostring(findClickBox(c.object) ~= nil), prompts, clicks,
+            c.root.Position.X, c.root.Position.Y, c.root.Position.Z
+        ))
+    end
+
+    if #candidates == 0 then
+        addLog("CASES: no named ChikaraCrate found; v15 searched the wrong folder")
+        logNearbyModels()
+    end
+
+    if S.caseStatusLabel and S.caseStatusLabel.Parent then
+        S.caseStatusLabel.Text = string.format("Found %d crate candidate(s)", #candidates)
+    end
+    return #candidates
+end
+
+local function getExecutorEnvironment()
+    local env = nil
+    if type(getgenv) == "function" then
+        local ok, result = pcall(getgenv)
+        if ok and type(result) == "table" then
+            env = result
+        end
+    end
+    if not env then
+        env = _G
+    end
+    return env
+end
+
+local function fireCaseScreenTap(root)
+    if not (root and root.Parent) then
+        return false, "ClickBox missing"
+    end
+
+    local cam = Workspace.CurrentCamera
+    if not cam then
+        return false, "CurrentCamera missing"
+    end
+
+    -- Turn the camera toward the ClickBox so its projected point is the
+    -- actual visible crate target, not an arbitrary screen-center click.
+    local camPos = cam.CFrame.Position
+    local okAim, aimErr = pcall(function()
+        cam.CFrame = CFrame.lookAt(camPos, root.Position)
+    end)
+    if not okAim then
+        return false, "camera aim failed: " .. tostring(aimErr)
+    end
+    task.wait(0.2)
+
+    -- Executor mousemoveabs uses screen coordinates. WorldToViewportPoint
+    -- omits Roblox's top-bar/CoreGui inset, which can shift the click away
+    -- from the visible ClickBox. Use WorldToScreenPoint for the input target.
+    local point, onScreen = cam:WorldToScreenPoint(root.Position)
+    local viewportPoint = cam:WorldToViewportPoint(root.Position)
+    local insetTop, insetBottom = Vector2.zero, Vector2.zero
+    pcall(function()
+        insetTop, insetBottom = game:GetService("GuiService"):GetGuiInset()
+    end)
+
+    if not onScreen or point.Z <= 0 then
+        return false, string.format(
+            "ClickBox off-screen screen=(%.0f, %.0f, z=%.1f) viewport=(%.0f, %.0f)",
+            point.X, point.Y, point.Z, viewportPoint.X, viewportPoint.Y
+        )
+    end
+
+    addLog(string.format(
+        "CASES TARGET: screen=(%.0f,%.0f) viewport=(%.0f,%.0f) guiInset=(%.0f,%.0f) view=%dx%d",
+        point.X, point.Y,
+        viewportPoint.X, viewportPoint.Y,
+        insetTop.X, insetTop.Y,
+        cam.ViewportSize.X, cam.ViewportSize.Y
+    ))
+
+    local env = getExecutorEnvironment()
+    local moveAbs = env and env.mousemoveabs
+    local click = env and env.mouse1click
+    local press = env and env.mouse1press
+    local release = env and env.mouse1release
+    local isActive = env and env.isrbxactive
+
+    -- These are executor input APIs. A successful pcall only means the
+    -- executor accepted the input call; collection is verified separately.
+    if type(isActive) == "function" then
+        local okFocus, active = pcall(isActive)
+        if okFocus and active == false then
+            return false, "Roblox window is not focused; focus the game first"
+        end
+    end
+
+    local x, y = math.floor(point.X + 0.5), math.floor(point.Y + 0.5)
+    -- x/y are now screen-space coordinates, not viewport-space coordinates.
+
+    if type(moveAbs) == "function" and
+        (type(click) == "function" or
+         (type(press) == "function" and type(release) == "function")) then
+
+        local moved, moveErr = pcall(moveAbs, x, y)
+        if not moved then
+            return false, "mousemoveabs failed: " .. tostring(moveErr)
+        end
+        task.wait(0.12)
+
+        if type(click) == "function" then
+            local clicked, clickErr = pcall(click)
+            if clicked then
+                addLog(string.format(
+                    "CASES INPUT: mousemoveabs(%d,%d) + mouse1click()",
+                    x, y
+                ))
+                return true, "executor mouse1click"
+            end
+            return false, "mouse1click failed: " .. tostring(clickErr)
+        end
+
+        local pressed, pressErr = pcall(press)
+        if not pressed then
+            return false, "mouse1press failed: " .. tostring(pressErr)
+        end
+        task.wait(0.08)
+        local released, releaseErr = pcall(release)
+        if not released then
+            return false, "mouse1release failed: " .. tostring(releaseErr)
+        end
+        addLog(string.format(
+            "CASES INPUT: mousemoveabs(%d,%d) + mouse1press/release",
+            x, y
+        ))
+        return true, "executor mouse1press/release"
+    end
+
+    -- A click API without a movement API would click wherever the user's
+    -- cursor currently is, which is unsafe. Do not send that blind click.
+    local apiState = string.format(
+        "mousemoveabs=%s mouse1click=%s mouse1press=%s mouse1release=%s",
+        type(moveAbs), type(click), type(press), type(release)
+    )
+    addLog("CASES INPUT APIs: " .. apiState)
+
+    -- Legacy fallback. Previous testing did not confirm this path, but keep
+    -- it available for executors that do not expose mouse input functions.
+    if VirtualUser then
+        local pos = Vector2.new(point.X, point.Y)
+        local okTap, tapErr = pcall(function()
+            VirtualUser:CaptureController()
+            VirtualUser:Button1Down(pos)
+            task.wait(0.08)
+            VirtualUser:Button1Up(pos)
+        end)
+        if okTap then
+            addLog("CASES INPUT: VirtualUser fallback sent")
+            return true, "VirtualUser fallback"
+        end
+        return false, "VirtualUser failed: " .. tostring(tapErr) .. " | " .. apiState
+    end
+
+    return false, "executor mouse input API unavailable | " .. apiState
+end
+
+local function findCaseClickDetector(obj)
+    if not obj then return nil end
+    if obj:IsA("ClickDetector") then return obj end
+    for _, d in ipairs(obj:GetDescendants()) do
+        if d:IsA("ClickDetector") then return d end
+    end
+    return nil
+end
+
+local function findCasePrompt(obj)
+    if not obj then return nil end
+    if obj:IsA("ProximityPrompt") then return obj end
+    for _, d in ipairs(obj:GetDescendants()) do
+        if d:IsA("ProximityPrompt") then return d end
+    end
+    return nil
+end
+
+-- Each method is attempted separately so collection can be checked between
+-- inputs. An error-free executor call is NOT treated as proof of collection.
+local function interactWithCase(candidate, method)
+    local obj, root = candidate.object, candidate.root
+    if not (obj and obj.Parent and root and root.Parent) then
+        return false, "case disappeared"
+    end
+
+    if method == "executor mouse click" then
+        local ok, detail = fireCaseScreenTap(root)
+        return ok, detail or (ok and "executor mouse click" or "mouse click unavailable")
+    end
+
+    if method == "ProximityPrompt" then
+        local prompt = findCasePrompt(obj)
+        if not prompt then return false, "no ProximityPrompt" end
+        if type(fireproximityprompt) ~= "function" then
+            return false, "fireproximityprompt unavailable"
+        end
+        local ok, err = pcall(function() fireproximityprompt(prompt) end)
+        return ok, ok and "ProximityPrompt" or tostring(err)
+    end
+
+    if method == "ClickDetector" then
+        local click = findCaseClickDetector(obj)
+        if not click then return false, "no ClickDetector" end
+        if type(fireclickdetector) ~= "function" then
+            return false, "fireclickdetector unavailable"
+        end
+        local ok, err = pcall(function() fireclickdetector(click) end)
+        return ok, ok and "ClickDetector" or tostring(err)
+    end
+
+    if method == "touch" then
+        local h = hrp()
+        if not (h and type(firetouchinterest) == "function") then
+            return false, "touch interaction unavailable"
+        end
+        local ok, err = pcall(function()
+            firetouchinterest(h, root, 0)
+            task.wait(0.08)
+            firetouchinterest(h, root, 1)
+        end)
+        return ok, ok and "touch" or tostring(err)
+    end
+
+    return false, "unknown interaction method"
+end
+
+local function getChikaraCount()
+    local data = getPlayerData()
+    if data and tonumber(data.Chikara) then
+        return tonumber(data.Chikara)
+    end
+    return nil
+end
+
+local function checkCaseCollected(candidate, beforeChikara)
+    local afterChikara = getChikaraCount()
+    local currencyGain = beforeChikara and afterChikara
+        and (afterChikara - beforeChikara) or nil
+    local removed = not candidate.object.Parent
+        or not candidate.root.Parent
+
+    if removed or (currencyGain and currencyGain > 0) then
+        return true, currencyGain, removed
+    end
+    return false, currencyGain, removed
+end
+
+local function waitForCaseCollection(candidate, beforeChikara, seconds)
+    local deadline = os.clock() + (seconds or 1.25)
+    repeat
+        local collected, gain, removed = checkCaseCollected(candidate, beforeChikara)
+        if collected then return true, gain, removed end
+        task.wait(0.2)
+    until os.clock() >= deadline
+
+    local collected, gain, removed = checkCaseCollected(candidate, beforeChikara)
+    return collected, gain, removed
+end
+
+local function getNearestCase(ignoreCooldown)
+    local candidates = getCaseCandidates()
+    local now = os.clock()
+
+    for _, c in ipairs(candidates) do
+        if c.distance <= (tonumber(S.caseMaxDistance) or 50000) then
+            local last = S.caseAttempted[c.object]
+            if ignoreCooldown or not last or now - last >= 5 then
+                return c
+            end
+        end
+    end
+
+    if #candidates == 0 then
+        return nil, "no ChikaraCrate found in known paths or Workspace"
+    end
+    return nil, "no unattempted crates in range"
+end
+
+local function teleportToCase(candidate)
+    local h = hrp()
+    local root = candidate and candidate.root
+    if not (h and root and root.Parent) then
+        addLog("CASES: character or crate ClickBox missing")
+        return false
+    end
+
+    -- The older AFS crate collector teleported directly to ClickBox.CFrame.
+    -- Match that interaction point instead of stopping several studs away.
+    h.Anchored = false
+    h.CFrame = root.CFrame
+    addLog(string.format("CASES: TP -> %s via %s at (%.0f, %.0f, %.0f), dist=%s",
+        candidate.object.Name, candidate.source or "Workspace scan",
+        root.Position.X, root.Position.Y, root.Position.Z, fmt(candidate.distance)))
+    return true
+end
+
+local function collectNearestCase(ignoreCooldown)
+    local candidate, reason = getNearestCase(ignoreCooldown)
+    if not candidate then
+        addLog("CASES: " .. tostring(reason))
+        return false
+    end
+
+    local beforeChikara = getChikaraCount()
+    if not teleportToCase(candidate) then return false end
+    task.wait(0.35)
+
+    -- Manual clicking was confirmed to collect the crate. Use the executor's
+    -- actual mouse input API at the projected ClickBox position first.
+    local sequence = {"executor mouse click", "ClickDetector", "ProximityPrompt", "touch"}
+    local attempted = {}
+    local successfulMethod = nil
+    local currencyGain = nil
+    local removed = false
+
+    for _, method in ipairs(sequence) do
+        if not (candidate.object.Parent and candidate.root.Parent) then
+            successfulMethod = successfulMethod or method
+            removed = true
+            break
+        end
+
+        local sent, detail = interactWithCase(candidate, method)
+        if sent then
+            attempted[#attempted + 1] = detail or method
+            addLog("CASES: " .. method .. " sent to " .. candidate.object.Name
+                .. "; checking collection")
+
+            local collected, gain, wasRemoved =
+                waitForCaseCollection(candidate, beforeChikara, 1.0)
+            if collected then
+                successfulMethod = method
+                currencyGain = gain
+                removed = wasRemoved
+                break
+            end
+        else
+            addLog("CASES: " .. method .. " skipped: " .. tostring(detail))
+        end
+    end
+
+    S.caseAttempted[candidate.object] = os.clock()
+
+    if successfulMethod then
+        local gainText = currencyGain and currencyGain > 0
+            and fmt(currencyGain) or "not reported"
+        addLog(string.format("CASES: COLLECTED %s via %s | Chikara +%s%s",
+            candidate.object.Name, successfulMethod, gainText,
+            removed and " | crate removed" or ""))
+        S.caseAttempted[candidate.object] = nil
+    else
+        addLog("CASES: no collection confirmed for " .. candidate.object.Name
+            .. " | attempted: " .. (#attempted > 0 and table.concat(attempted, ", ") or "none")
+            .. " | Chikara did not increase and crate remained")
+    end
+
+    if S.caseStatusLabel and S.caseStatusLabel.Parent then
+        S.caseStatusLabel.Text = successfulMethod
+            and ("Collected: " .. candidate.object.Name)
+            or ("Tap attempted: " .. candidate.object.Name)
+    end
+
+    return successfulMethod ~= nil
+end
+
+local function tpNearestCase()
+    local candidate, reason = getNearestCase(true)
+    if not candidate then
+        addLog("CASES TP: " .. tostring(reason))
+        return false
+    end
+    return teleportToCase(candidate)
+end
+
+task.spawn(function()
+    while true do
+        if S.caseAuto and not S.fruitAuto and not S.mobAuto and not S.kuramaAuto and not S.kuramaAutoJoin then
+            local ok, err = pcall(collectNearestCase, false)
+            if not ok then addLog("CASES ERROR: " .. tostring(err)) end
+            task.wait(math.max(1.0, tonumber(S.caseInterval) or 1.5))
+        else
+            task.wait(0.35)
+        end
+    end
+end)
+
+-- ============ END CHIKARA CASE COLLECTOR ============
+
+-- ============ FRUIT COLLECTOR ============
+-- The existing ESP source list includes Workspace.FruitSpawners. Treat direct
+-- spawned Models/BaseParts in that folder as candidates, and use name-matched
+-- Workspace descendants as a fallback. Collection is confirmed only if the
+-- fruit object disappears; successful executor calls alone are not proof.
+
+local function compactFruitName(name)
+    return tostring(name or ""):lower():gsub("[^%w]", "")
+end
+
+local function isFruitName(name)
+    return compactFruitName(name):find("fruit", 1, true) ~= nil
+end
+
+local function isFruitSpawnerMarker(name)
+    local n = compactFruitName(name)
+    return n == "fruitspawners" or n:find("spawner", 1, true) ~= nil
+        or n:find("spawnpoint", 1, true) ~= nil
+        or n:find("spawnlocation", 1, true) ~= nil
+end
+
+local function getFruitRoot(obj)
+    if not obj then return nil end
+    if obj:IsA("BasePart") then return obj end
+
+    for _, name in ipairs({"ClickBox", "Handle", "TouchPart", "Hitbox", "HumanoidRootPart", "Root"}) do
+        local part = obj:FindFirstChild(name, true)
+        if part and part:IsA("BasePart") then return part end
+    end
+    if obj:IsA("Model") and obj.PrimaryPart and obj.PrimaryPart:IsA("BasePart") then
+        return obj.PrimaryPart
+    end
+    for _, d in ipairs(obj:GetDescendants()) do
+        if d:IsA("BasePart") then return d end
+    end
+    return nil
+end
+
+local function getFruitCandidates(fullWorkspaceScan)
+    local out, seen = {}, {}
+    local h = hrp()
+    local folder = Workspace:FindFirstChild("FruitSpawners")
+
+    local function addCandidate(obj, source, forceFolderChild)
+        if not obj or seen[obj] or obj == LP.Character then return end
+        if not (obj:IsA("Model") or obj:IsA("BasePart")) then return end
+        if isFruitSpawnerMarker(obj.Name) then return end
+        if not forceFolderChild and not isFruitName(obj.Name) then return end
+        local root = getFruitRoot(obj)
+        if not (root and root.Parent) then return end
+        seen[obj] = true
+        local dist = h and (root.Position - h.Position).Magnitude or math.huge
+        out[#out + 1] = {
+            object = obj,
+            root = root,
+            distance = dist,
+            source = source or "Workspace fruit scan"
+        }
+    end
+
+    if folder then
+        for _, obj in ipairs(folder:GetChildren()) do
+            -- FruitSpawners is the only known game-specific fruit container in
+            -- the current script. Its live Model/BasePart children are treated
+            -- as spawned fruit candidates even when named after the fruit type.
+            addCandidate(obj, "Workspace.FruitSpawners", true)
+            if obj:IsA("Folder") then
+                for _, nested in ipairs(obj:GetChildren()) do
+                    addCandidate(nested, "Workspace.FruitSpawners." .. obj.Name, true)
+                end
+            end
+        end
+    end
+
+    if fullWorkspaceScan or not folder then
+        for _, obj in ipairs(Workspace:GetDescendants()) do
+            if isFruitName(obj.Name) then
+                if obj:IsA("Model") or obj:IsA("BasePart") then
+                    addCandidate(obj, "Workspace name fallback", false)
+                else
+                    local parent = obj:FindFirstAncestorWhichIsA("Model")
+                    if parent then addCandidate(parent, "Workspace name fallback", false) end
+                end
+            end
+        end
+    end
+
+    table.sort(out, function(a, b) return a.distance < b.distance end)
+    return out, folder
+end
+
+local function getFruitPrompt(obj)
+    if not obj then return nil end
+    if obj:IsA("ProximityPrompt") then return obj end
+    for _, d in ipairs(obj:GetDescendants()) do
+        if d:IsA("ProximityPrompt") then return d end
+    end
+    return nil
+end
+
+local function getFruitClickDetector(obj)
+    if not obj then return nil end
+    if obj:IsA("ClickDetector") then return obj end
+    for _, d in ipairs(obj:GetDescendants()) do
+        if d:IsA("ClickDetector") then return d end
+    end
+    return nil
+end
+
+local function scanFruitObjects()
+    local candidates, folder = getFruitCandidates(true)
+    local childCount = folder and #folder:GetChildren() or 0
+    addLog("== FRUIT SCAN ==")
+    addLog("Workspace.FruitSpawners=" .. tostring(folder ~= nil)
+        .. " direct children=" .. tostring(childCount)
+        .. " candidates=" .. tostring(#candidates))
+
+    for i = 1, math.min(#candidates, 40) do
+        local c = candidates[i]
+        local prompts, clicks = countCaseInteractions(c.object)
+        addLog(string.format(
+            "  #%d %s <%s> via=%s path=%s root=%s dist=%s prompt=%d click=%d pos=(%.1f,%.1f,%.1f)",
+            i, c.object.Name, c.object.ClassName, c.source,
+            c.object:GetFullName():sub(-110), c.root.Name, fmt(c.distance),
+            prompts, clicks, c.root.Position.X, c.root.Position.Y, c.root.Position.Z
+        ))
+    end
+
+    if #candidates == 0 then
+        addLog("FRUITS: no fruit candidate found; nearby fruit-named Workspace instances:")
+        local found, count = 0, 0
+        for _, inst in ipairs(Workspace:GetDescendants()) do
+            if isFruitName(inst.Name) then
+                found = found + 1
+                if count < 30 then
+                    count = count + 1
+                    addLog("  " .. inst.ClassName .. " " .. inst:GetFullName():sub(-110))
+                end
+            end
+        end
+        if found == 0 then addLog("  no instance names contained 'fruit'") end
+    end
+
+    if S.fruitStatusLabel and S.fruitStatusLabel.Parent then
+        S.fruitStatusLabel.Text = string.format("Found %d fruit candidate(s)", #candidates)
+    end
+    return #candidates
+end
+
+local function getNearestFruit(ignoreCooldown, fullWorkspaceScan)
+    local candidates = getFruitCandidates(fullWorkspaceScan)
+    local now = os.clock()
+    for _, c in ipairs(candidates) do
+        if c.distance <= (tonumber(S.fruitMaxDistance) or 50000) then
+            local last = S.fruitAttempted[c.object]
+            if ignoreCooldown or not last or now - last >= 8 then
+                return c
+            end
+        end
+    end
+    if #candidates == 0 then return nil, "no fruit found in Workspace.FruitSpawners or name fallback" end
+    return nil, "no unattempted fruit in range"
+end
+
+local function teleportToFruit(candidate)
+    local h = hrp()
+    local root = candidate and candidate.root
+    if not (h and root and root.Parent) then
+        addLog("FRUITS: character root or fruit root missing")
+        return false
+    end
+    h.Anchored = false
+    h.CFrame = root.CFrame + Vector3.new(0, 2.5, 0)
+    addLog(string.format("FRUITS: TP -> %s via %s at (%.0f, %.0f, %.0f), dist=%s",
+        candidate.object.Name, candidate.source or "Workspace scan",
+        root.Position.X, root.Position.Y, root.Position.Z, fmt(candidate.distance)))
+    return true
+end
+
+local function fruitWasCollected(candidate)
+    return not candidate or not candidate.object or not candidate.object.Parent
+        or not candidate.root or not candidate.root.Parent
+end
+
+local function waitForFruitCollection(candidate, seconds)
+    local deadline = os.clock() + (seconds or 0.9)
+    repeat
+        if fruitWasCollected(candidate) then return true end
+        task.wait(0.15)
+    until os.clock() >= deadline
+    return fruitWasCollected(candidate)
+end
+
+local function collectNearestFruit(ignoreCooldown, fullWorkspaceScan)
+    local candidate, reason = getNearestFruit(ignoreCooldown, fullWorkspaceScan)
+    if not candidate then
+        addLog("FRUITS: " .. tostring(reason))
+        if S.fruitStatusLabel and S.fruitStatusLabel.Parent then
+            S.fruitStatusLabel.Text = tostring(reason):sub(1, 48)
+        end
+        return false
+    end
+
+    if not teleportToFruit(candidate) then return false end
+    task.wait(0.2)
+
+    local attempted = {}
+    local collected = fruitWasCollected(candidate)
+    local h = hrp()
+    if not collected and h and candidate.root and candidate.root.Parent
+        and type(firetouchinterest) == "function" then
+        local ok, err = pcall(function()
+            firetouchinterest(h, candidate.root, 0)
+            task.wait(0.08)
+            firetouchinterest(h, candidate.root, 1)
+        end)
+        attempted[#attempted + 1] = ok and "touch" or ("touch error: " .. tostring(err))
+        addLog("FRUITS: touch interaction " .. (ok and "sent" or "failed"))
+        collected = waitForFruitCollection(candidate, 0.9)
+    elseif not collected then
+        -- The character has already been moved onto the fruit. If the executor
+        -- lacks firetouchinterest, allow ordinary character contact to register.
+        attempted[#attempted + 1] = "physical touch"
+        collected = waitForFruitCollection(candidate, 0.9)
+    end
+
+    if not collected and candidate.object.Parent then
+        local prompt = getFruitPrompt(candidate.object)
+        if prompt and type(fireproximityprompt) == "function" then
+            local ok, err = pcall(function() fireproximityprompt(prompt) end)
+            attempted[#attempted + 1] = ok and "ProximityPrompt" or ("prompt error: " .. tostring(err))
+            if ok then collected = waitForFruitCollection(candidate, 0.9) end
+        end
+    end
+
+    if not collected and candidate.object.Parent then
+        local click = getFruitClickDetector(candidate.object)
+        if click and type(fireclickdetector) == "function" then
+            local ok, err = pcall(function() fireclickdetector(click) end)
+            attempted[#attempted + 1] = ok and "ClickDetector" or ("click error: " .. tostring(err))
+            if ok then collected = waitForFruitCollection(candidate, 0.9) end
+        end
+    end
+
+    S.fruitAttempted[candidate.object] = os.clock()
+    if collected then
+        S.fruitAttempted[candidate.object] = nil
+        addLog("FRUITS: COLLECTED " .. candidate.object.Name)
+        if S.fruitStatusLabel and S.fruitStatusLabel.Parent then
+            S.fruitStatusLabel.Text = "Collected: " .. candidate.object.Name
+        end
+        return true
+    end
+
+    addLog("FRUITS: interaction attempted but collection was not confirmed for "
+        .. candidate.object.Name .. " | methods="
+        .. (#attempted > 0 and table.concat(attempted, ", ") or "no supported interaction found"))
+    if S.fruitStatusLabel and S.fruitStatusLabel.Parent then
+        S.fruitStatusLabel.Text = "Attempted: " .. candidate.object.Name
+    end
+    return false
+end
+
+local function tpNearestFruit()
+    local candidate, reason = getNearestFruit(true, true)
+    if not candidate then
+        addLog("FRUITS TP: " .. tostring(reason))
+        return false
+    end
+    return teleportToFruit(candidate)
+end
+
+task.spawn(function()
+    while true do
+        local trainBusy = false
+        for _, enabled in pairs(S.train) do
+            if enabled then trainBusy = true break end
+        end
+        local movementBusy = S.caseAuto or S.mobAuto or S.kuramaAuto or S.kuramaAutoJoin
+            or S.questAuto or S.farmOn or S.boomOn or trainBusy
+        if S.fruitAuto and not movementBusy then
+            local ok, err = pcall(collectNearestFruit, false, false)
+            if not ok then addLog("FRUITS ERROR: " .. tostring(err)) end
+            task.wait(math.max(1.0, tonumber(S.fruitInterval) or 2.0))
+        else
+            if S.fruitAuto and (S.kuramaAuto or S.kuramaAutoJoin)
+                and os.clock() - (S.fruitLastWaitLogAt or 0) >= 10 then
+                S.fruitLastWaitLogAt = os.clock()
+                addLog("FRUITS: waiting; Kurama controller currently owns character movement")
+                if S.fruitStatusLabel and S.fruitStatusLabel.Parent then
+                    S.fruitStatusLabel.Text = "Waiting for Kurama automation to stop"
+                end
+            end
+            task.wait(0.4)
+        end
+    end
+end)
+
+-- ============ END FRUIT COLLECTOR ============
+
+
+local espFolder = Instance.new("Folder")
+espFolder.Name = "OGAFS_ESP"
+espFolder.Parent = Workspace
+
+local espAcc = 0
+RunService.Heartbeat:Connect(function(dt)
+    espAcc = espAcc + dt
+    if espAcc < 0.25 then return end
+    espAcc = 0
+    espFolder:ClearAllChildren()
+    local h = hrp()
+    if not (S.espOn and h) then return end
+    local cands = {}
+    for _, fn in ipairs({"MouseIgnore", "Dummies", "NPCs", "Shops", "ObjectSpawners",
+                         "FruitSpawners", "ChikaraSpawners"}) do
+        local f = Workspace:FindFirstChild(fn)
+        for _, d in ipairs(f and f:GetChildren() or {}) do
+            if S.espName == "" or d.Name:lower():find(S.espName:lower(), 1, true) then
+                local r = d
+                if d:IsA("Model") then r = d:FindFirstChild("HumanoidRootPart") or d.PrimaryPart end
+                if r and r:IsA("BasePart") then
+                    local dist = (r.Position - h.Position).Magnitude
+                    if dist < S.espDist then cands[#cands + 1] = {part = r, dist = dist} end
+                end
+            end
+        end
+    end
+    table.sort(cands, function(a, b) return a.dist < b.dist end)
+    for i = 1, math.min(20, #cands) do
+        local p = cands[i].part
+        local bb = Instance.new("BoxHandleAdornment")
+        bb.Adornee = p
+        bb.Size = p.Size + Vector3.new(0.3, 0.3, 0.3)
+        bb.Transparency = 0.7
+        bb.Color3 = Color3.fromRGB(255, 92, 36)
+        bb.AlwaysOnTop = true
+        bb.ZIndex = 5
+        bb.Parent = espFolder
+    end
+end)
+
+-- ============ REVERSIBLE CLIENT GRAPHICS OPTIMIZER ============
+-- This only changes local visual properties. It never deletes Workspace
+-- instances and never changes collision, CanTouch, CanQuery, humanoids,
+-- ProximityPrompts, billboards, SurfaceGuis, or game combat state.
+local GFX = {
+    active = false,
+    generation = 0,
+    originals = setmetatable({}, {__mode = "k"}),
+    connections = {},
+    objectCount = 0,
+}
+
+local function gfxSet(inst, property, value)
+    if not inst then return end
+    local props = GFX.originals[inst]
+    if not props then
+        props = {}
+        GFX.originals[inst] = props
+        GFX.objectCount = GFX.objectCount + 1
+    end
+    if props[property] == nil then
+        local ok, current = pcall(function() return inst[property] end)
+        if not ok then return end
+        props[property] = current
+    end
+    pcall(function() inst[property] = value end)
+end
+
+local function gfxOptimizeInstance(inst, generation)
+    if not GFX.active or GFX.generation ~= generation or not inst then return end
+    local ok, isBasePart = pcall(function() return inst:IsA("BasePart") end)
+    if not ok then return end
+
+    if isBasePart then
+        gfxSet(inst, "CastShadow", false)
+        gfxSet(inst, "Reflectance", 0)
+        gfxSet(inst, "Material", Enum.Material.SmoothPlastic)
+        if inst:IsA("MeshPart") then
+            gfxSet(inst, "RenderFidelity", Enum.RenderFidelity.Performance)
+            gfxSet(inst, "TextureID", "")
+        end
+        return
+    end
+
+    if inst:IsA("Decal") or inst:IsA("Texture") then
+        gfxSet(inst, "Transparency", 1)
+    elseif inst:IsA("SpecialMesh") then
+        gfxSet(inst, "TextureId", "")
+    elseif inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam")
+        or inst:IsA("Fire") or inst:IsA("Smoke") or inst:IsA("Sparkles") then
+        gfxSet(inst, "Enabled", false)
+    elseif inst:IsA("PointLight") or inst:IsA("SpotLight") or inst:IsA("SurfaceLight") then
+        gfxSet(inst, "Enabled", false)
+    elseif inst:IsA("BloomEffect") or inst:IsA("BlurEffect")
+        or inst:IsA("ColorCorrectionEffect") or inst:IsA("DepthOfFieldEffect")
+        or inst:IsA("SunRaysEffect") then
+        gfxSet(inst, "Enabled", false)
+    elseif inst:IsA("Atmosphere") then
+        gfxSet(inst, "Density", 0)
+        gfxSet(inst, "Haze", 0)
+        gfxSet(inst, "Glare", 0)
+    end
+end
+
+local function gfxDisconnectWatchers()
+    for _, connection in ipairs(GFX.connections) do
+        pcall(function() connection:Disconnect() end)
+    end
+    GFX.connections = {}
+end
+
+local function gfxRestore(logResult)
+    GFX.generation = GFX.generation + 1
+    GFX.active = false
+    gfxDisconnectWatchers()
+
+    local snapshots = GFX.originals
+    local restoredObjects = 0
+    for inst, properties in pairs(snapshots) do
+        local restoredAny = false
+        for property, oldValue in pairs(properties) do
+            local ok = pcall(function() inst[property] = oldValue end)
+            if ok then restoredAny = true end
+        end
+        if restoredAny then restoredObjects = restoredObjects + 1 end
+    end
+
+    GFX.originals = setmetatable({}, {__mode = "k"})
+    GFX.objectCount = 0
+    if S.gfxStatusLabel and S.gfxStatusLabel.Parent then
+        S.gfxStatusLabel.Text = "Off | original local visuals restored"
+    end
+    if logResult then
+        addLog("FPS OPTIMIZER OFF: restored local visual properties on "
+            .. tostring(restoredObjects) .. " objects")
+    end
+    return restoredObjects
+end
+
+local function setGraphicsOptimization(enabled)
+    enabled = enabled and true or false
+    if not enabled then
+        if not GFX.active and next(GFX.originals) == nil then
+            if S.gfxStatusLabel and S.gfxStatusLabel.Parent then
+                S.gfxStatusLabel.Text = "Off | original local visuals restored"
+            end
+            return
+        end
+        gfxRestore(true)
+        return
+    end
+
+    if GFX.active then return end
+    GFX.active = true
+    GFX.generation = GFX.generation + 1
+    local generation = GFX.generation
+    GFX.originals = setmetatable({}, {__mode = "k"})
+    GFX.objectCount = 0
+
+    local Lighting = game:GetService("Lighting")
+    gfxSet(Lighting, "GlobalShadows", false)
+    gfxSet(Lighting, "EnvironmentDiffuseScale", 0)
+    gfxSet(Lighting, "EnvironmentSpecularScale", 0)
+
+    local terrain = Workspace.Terrain
+    if terrain then
+        gfxSet(terrain, "Decoration", false)
+        gfxSet(terrain, "WaterWaveSize", 0)
+        gfxSet(terrain, "WaterWaveSpeed", 0)
+        gfxSet(terrain, "WaterReflectance", 0)
+        gfxSet(terrain, "WaterTransparency", 1)
+    end
+
+    local function watch(root)
+        local connection = root.DescendantAdded:Connect(function(inst)
+            if not GFX.active or GFX.generation ~= generation then return end
+            task.defer(function()
+                gfxOptimizeInstance(inst, generation)
+            end)
+        end)
+        GFX.connections[#GFX.connections + 1] = connection
+    end
+    watch(Workspace)
+    watch(Lighting)
+
+    if S.gfxStatusLabel and S.gfxStatusLabel.Parent then
+        S.gfxStatusLabel.Text = "Applying low-graphics preset..."
+    end
+    addLog("FPS OPTIMIZER ON: applying reversible low-graphics preset")
+
+    task.spawn(function()
+        local instances = Workspace:GetDescendants()
+        local lightingInstances = Lighting:GetDescendants()
+        for _, inst in ipairs(lightingInstances) do
+            instances[#instances + 1] = inst
+        end
+        for index, inst in ipairs(instances) do
+            if not GFX.active or GFX.generation ~= generation then return end
+            gfxOptimizeInstance(inst, generation)
+            if index % 300 == 0 then task.wait() end
+        end
+        if GFX.active and GFX.generation == generation then
+            if S.gfxStatusLabel and S.gfxStatusLabel.Parent then
+                S.gfxStatusLabel.Text = "ON | simplified " .. tostring(GFX.objectCount) .. " objects"
+            end
+            addLog("FPS OPTIMIZER: preset applied to " .. tostring(GFX.objectCount)
+                .. " objects; geometry and gameplay systems preserved")
+        end
+    end)
+end
+-- ============ END REVERSIBLE CLIENT GRAPHICS OPTIMIZER ============
+
+local function shutdown()
+    S.dimensionBusy = false
+    S.brolyLoopOn = false
+    S.brolyPalmRequest = false
+    S.brolyLoopGeneration = (tonumber(S.brolyLoopGeneration) or 0) + 1
+    restoreBrolyLoopPlayer()
+    if GFX.active or next(GFX.originals) ~= nil then gfxRestore(false) end
+    S.farmOn, S.boomOn, S.questAuto, S.caseAuto, S.fruitAuto, S.mobAuto, S.kuramaAuto, S.kuramaAutoJoin, S.espOn = false, false, false, false, false, false, false, false, false
+    S.kuramaRepeatPending, S.kuramaJoinedAwaitingBoss = false, false
+    S.kuramaRespawnPending, S.kuramaMustRejoinAfterRespawn = false, false
+    S.kuramaDeadCharacter, S.kuramaRespawnCharacter = nil, nil
+    stopKuramaEvasion()
+    for k in pairs(S.train) do S.train[k] = false end
+    for _, c in ipairs(CONNS) do pcall(function() c:Disconnect() end) end
+    for _, t in ipairs(THREADS) do
+        if t ~= coroutine.running() then pcall(task.cancel, t) end
+    end
+    if espFolder and espFolder.Parent then espFolder:Destroy() end
+    if S.gui then S.gui:Destroy() end
+    if getgenv then getgenv().OGAFS_Stop = nil end
+    print("[OGAFS] closed")
+end
+if getgenv then getgenv().OGAFS_Stop = shutdown end
+
+local T = {
+    bg = Color3.fromRGB(17, 13, 12), side = Color3.fromRGB(23, 17, 15),
+    card = Color3.fromRGB(32, 24, 21), line = Color3.fromRGB(58, 42, 35),
+    hot = Color3.fromRGB(255, 92, 36), amber = Color3.fromRGB(255, 176, 66),
+    text = Color3.fromRGB(245, 236, 231), muted = Color3.fromRGB(154, 135, 126),
+}
+
+local function make(class, props, parent)
+    local o = Instance.new(class)
+    for k, v in pairs(props) do o[k] = v end
+    o.Parent = parent
+    return o
+end
+local function round(o, r) make("UICorner", {CornerRadius = UDim.new(0, r or 8)}, o) end
+local function stroke(o, col) make("UIStroke", {Color = col or T.line,
+    ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, o) end
+
+local function label(parent, text, x, y, w, h, size, col, bold)
+    return make("TextLabel", {Text = text, Position = UDim2.new(0, x, 0, y),
+        Size = UDim2.new(0, w, 0, h), BackgroundTransparency = 1, TextSize = size or 11,
+        TextColor3 = col or T.text, Font = bold and Enum.Font.GothamBold or Enum.Font.GothamMedium,
+        TextXAlignment = Enum.TextXAlignment.Left}, parent)
+end
+
+local function button(parent, text, x, y, w, h, cb, primary)
+    local b = make("TextButton", {Text = text, Position = UDim2.new(0, x, 0, y),
+        Size = UDim2.new(0, w, 0, h), BackgroundColor3 = primary and T.hot or T.card,
+        TextColor3 = T.text, Font = Enum.Font.GothamBold, TextSize = 11}, parent)
+    round(b)
+    if not primary then stroke(b) end
+    if cb then
+        b.Activated:Connect(function()
+            task.spawn(function()
+                local ok, err = pcall(cb)
+                if not ok then addLog("btn err: " .. tostring(err)) end
+            end)
+        end)
+    end
+    return b
+end
+
+local function toggle(parent, x, y, cb, initial)
+    local on = initial and true or false
+    local pill = button(parent, "", x, y, 42, 24)
+    local knob = make("Frame", {Size = UDim2.new(0, 18, 0, 18),
+        Position = UDim2.new(0, on and 21 or 3, 0, 3), BackgroundColor3 = T.text}, pill)
+    round(knob, 9)
+    local function setVisual(value)
+        on = value and true or false
+        pill.BackgroundColor3 = on and T.hot or T.card
+        TweenService:Create(knob, TweenInfo.new(0.12),
+            {Position = UDim2.new(0, on and 21 or 3, 0, 3)}):Play()
+    end
+    pill.BackgroundColor3 = on and T.hot or T.card
+    pill.Activated:Connect(function()
+        setVisual(not on)
+        cb(on)
+    end)
+    return setVisual
+end
+
+local function field(parent, x, y, w, ph, init, cb)
+    local tf = make("TextBox", {Position = UDim2.new(0, x, 0, y), Size = UDim2.new(0, w, 0, 28),
+        BackgroundColor3 = T.bg, Text = init, PlaceholderText = ph, PlaceholderColor3 = T.muted,
+        TextColor3 = T.text, Font = Enum.Font.Gotham, TextSize = 11,
+        ClearTextOnFocus = false}, parent)
+    round(tf); stroke(tf)
+    tf.FocusLost:Connect(function() cb(tf.Text) end)
+end
+
+-- ============ NATIVE DIMENSION QUICK-TRAVEL HELPERS ============
+local DIM = {}
+function DIM.getDimensionPlayerGui()
+    local ok, gui = pcall(function() return LP:FindFirstChildOfClass("PlayerGui") end)
+    if ok and gui then return gui end
+    return nil
+end
+
+function DIM.readCurrentDimension()
+    local data = getPlayerData()
+    if type(data) == "table" and type(data.SpawnDimension) == "string" then
+        return data.SpawnDimension
+    end
+    return "Unknown"
+end
+
+function DIM.dimensionButtonText(buttonObject)
+    local pieces = {tostring(buttonObject.Name or "")}
+    if buttonObject:IsA("TextButton") then
+        pieces[#pieces + 1] = tostring(buttonObject.Text or "")
+    end
+    local ok, descendants = pcall(function() return buttonObject:GetDescendants() end)
+    if ok then
+        for _, child in ipairs(descendants) do
+            if child:IsA("TextLabel") or child:IsA("TextButton") then
+                local text = tostring(child.Text or "")
+                if text ~= "" then pieces[#pieces + 1] = text end
+            end
+        end
+    end
+    pieces[#pieces + 1] = tostring(buttonObject:GetFullName() or "")
+    return table.concat(pieces, " "):lower()
+end
+
+function DIM.isOwnPanelObject(object)
+    if not object or not S.gui then return false end
+    local ok, result = pcall(function()
+        return object == S.gui or object:IsDescendantOf(S.gui)
+    end)
+    return ok and result == true
+end
+
+function DIM.getGameMain()
+    local playerGui = DIM.getDimensionPlayerGui()
+    if not playerGui then return nil end
+    local ok, main = pcall(function() return playerGui:FindFirstChild("Main") end)
+    return ok and main or nil
+end
+
+function DIM.getGameCategory()
+    local main = DIM.getGameMain()
+    if not main then return nil end
+    local ok, category = pcall(function() return main:FindFirstChild("Category") end)
+    return ok and category or nil
+end
+
+function DIM.getNativePortalFrame()
+    local main = DIM.getGameMain()
+    if not main then return nil end
+    local category = main:FindFirstChild("Category")
+    local frames = category and category:FindFirstChild("Frames")
+    return frames and frames:FindFirstChild("Portal") or nil
+end
+
+function DIM.guiObjectVisible(object)
+    local node = object
+    while node do
+        if node:IsA("GuiObject") and not node.Visible then return false end
+        if node:IsA("LayerCollector") then
+            local ok, enabled = pcall(function() return node.Enabled end)
+            if ok and enabled == false then return false end
+        end
+        node = node.Parent
+    end
+    return true
+end
+
+function DIM.resolveGuiButton(object)
+    local node = object
+    while node do
+        if node:IsA("GuiButton") then return node end
+        node = node.Parent
+    end
+    return nil
+end
+
+function DIM.matchesDimensionText(text, dimensionNumber)
+    local needle = "dimension%s*" .. tostring(dimensionNumber) .. "%f[%D]"
+    return tostring(text or ""):lower():find(needle) ~= nil
+end
+
+function DIM.findDimensionGuiButton(dimensionNumber)
+    -- Only inspect the game's native Portal frame. The previous PlayerGui-wide
+    -- search matched this script's own Dimension 1-6 buttons and clicked itself.
+    local portalFrame = DIM.getNativePortalFrame()
+    if not portalFrame or DIM.isOwnPanelObject(portalFrame) then return nil end
+    local ok, descendants = pcall(function() return portalFrame:GetDescendants() end)
+    if not ok then return nil end
+
+    for _, object in ipairs(descendants) do
+        if not DIM.isOwnPanelObject(object) and (object:IsA("GuiButton") or object:IsA("TextLabel")) then
+            local searchText
+            if object:IsA("GuiButton") then
+                searchText = DIM.dimensionButtonText(object)
+            else
+                searchText = (tostring(object.Name or "") .. " " .. tostring(object.Text or "")):lower()
+            end
+            if DIM.matchesDimensionText(searchText, dimensionNumber) then
+                local buttonObject = DIM.resolveGuiButton(object)
+                if buttonObject and buttonObject.Parent and buttonObject:IsDescendantOf(portalFrame)
+                    and not DIM.isOwnPanelObject(buttonObject) and DIM.guiObjectVisible(buttonObject) then
+                    return buttonObject
+                end
+            end
+        end
+    end
+    return nil
+end
+
+function DIM.findTravelMenuButton(excluded)
+    -- Search only the game's category/navigation controls, never arbitrary
+    -- buttons elsewhere in PlayerGui (e.g. Dungeon TP or unrelated skills).
+    local category = DIM.getGameCategory()
+    if not category or DIM.isOwnPanelObject(category) then return nil end
+    local frames = category:FindFirstChild("Frames")
+    local ok, descendants = pcall(function() return category:GetDescendants() end)
+    if not ok then return nil end
+
+    local candidates = {}
+    for _, object in ipairs(descendants) do
+        if object:IsA("GuiButton") and object.Parent and DIM.guiObjectVisible(object)
+            and not DIM.isOwnPanelObject(object)
+            and not (excluded and excluded[object])
+            and not (frames and object:IsDescendantOf(frames)) then
+            local parts = {tostring(object.Name or "")}
+            if object:IsA("TextButton") then parts[#parts + 1] = tostring(object.Text or "") end
+            local okChildren, children = pcall(function() return object:GetDescendants() end)
+            if okChildren then
+                for _, child in ipairs(children) do
+                    if child:IsA("TextLabel") or child:IsA("TextButton") then
+                        parts[#parts + 1] = tostring(child.Text or "")
+                    end
+                end
+            end
+            local text = table.concat(parts, " "):lower()
+            local score = 0
+            if text:match("^%s*portal%s*$") or text:match("%f[%a]portal%f[%A]") then score = 100
+            elseif text:find("quick%s*travel") then score = 90
+            elseif text:find("dimension%s*menu") or text:find("dimensions") then score = 80 end
+
+            local isDestination = false
+            for n = 1, 6 do
+                if DIM.matchesDimensionText(text, n) then isDestination = true break end
+            end
+            if isDestination then score = 0 end
+            if score > 0 then
+                candidates[#candidates + 1] = {button = object, score = score, text = text}
+            end
+        end
+    end
+    table.sort(candidates, function(a, b) return a.score > b.score end)
+    return candidates[1] and candidates[1].button or nil
+end
+
+function DIM.activateNativeGuiButton(buttonObject)
+    if not buttonObject or not buttonObject.Parent or not DIM.guiObjectVisible(buttonObject) then
+        return false, "button is not visible"
+    end
+    local okActive, active = pcall(function() return buttonObject.Active end)
+    if okActive and active == false then return false, "button is disabled" end
+
+    if type(firesignal) == "function" then
+        local ok = pcall(firesignal, buttonObject.Activated)
+        if ok then return true, "firesignal Activated" end
+        ok = pcall(firesignal, buttonObject.MouseButton1Click)
+        if ok then return true, "firesignal MouseButton1Click" end
+    end
+
+    -- Last client-input fallback: click the center of the real visible UI button.
+    local ok, err = pcall(function()
+        local center = buttonObject.AbsolutePosition + (buttonObject.AbsoluteSize / 2)
+        VirtualUser:CaptureController()
+        VirtualUser:Button1Down(center)
+        task.wait(0.05)
+        VirtualUser:Button1Up(center)
+    end)
+    if ok then return true, "VirtualUser screen click" end
+    return false, tostring(err)
+end
+
+function DIM.dimensionAutomationBusy()
+    if S.kuramaMasterEnabled or S.kuramaAuto or S.kuramaBusy or S.kuramaJoinBusy
+        or S.fruitAuto or S.caseAuto or S.mobAuto or S.farmOn or S.questAuto or S.questFarm or S.boomOn then
+        return true
+    end
+    for _, enabled in pairs(S.train) do
+        if enabled then return true end
+    end
+    return false
+end
+
+function DIM.scanDimensionTravelUI()
+    addLog("DIMENSIONS SCAN: current=" .. tostring(DIM.readCurrentDimension()))
+    local main = DIM.getGameMain()
+    local category = DIM.getGameCategory()
+    local portalFrame = DIM.getNativePortalFrame()
+    addLog("DIMENSIONS SCAN: game Main=" .. tostring(main ~= nil)
+        .. " Category=" .. tostring(category ~= nil)
+        .. " PortalFrame=" .. tostring(portalFrame ~= nil))
+
+    if portalFrame then
+        addLog("DIMENSIONS SCAN: native Portal frame visible=" .. tostring(DIM.guiObjectVisible(portalFrame))
+            .. " path=" .. portalFrame:GetFullName())
+    else
+        addLog("DIMENSIONS SCAN: native Portal frame not found at Main.Category.Frames.Portal")
+    end
+
+    local opener = DIM.findTravelMenuButton({})
+    if opener then
+        addLog("DIMENSIONS SCAN: Portal navigation candidate=" .. opener:GetFullName())
+    else
+        addLog("DIMENSIONS SCAN: no verified Portal navigation button found")
+    end
+
+    local count = 0
+    if portalFrame then
+        local ok, descendants = pcall(function() return portalFrame:GetDescendants() end)
+        if ok then
+            for _, object in ipairs(descendants) do
+                if not DIM.isOwnPanelObject(object) and (object:IsA("GuiButton") or object:IsA("TextLabel") or object:IsA("TextBox")) then
+                    local objectText = tostring(object.Name or "")
+                    if object:IsA("TextLabel") or object:IsA("TextBox") or object:IsA("TextButton") then
+                        objectText = tostring(object.Text or "")
+                    end
+                    local path = object:GetFullName()
+                    addLog("  NATIVE UI | " .. object.ClassName .. " | visible=" .. tostring(DIM.guiObjectVisible(object))
+                        .. " | text=" .. tostring(objectText):sub(1, 48) .. " | " .. path)
+                    count = count + 1
+                    if count >= 32 then
+                        addLog("DIMENSIONS SCAN: native Portal UI output capped at 32 controls")
+                        break
+                    end
+                end
+            end
+        end
+    end
+    if portalFrame and count == 0 then
+        addLog("DIMENSIONS SCAN: Portal frame has no readable text controls; use Inspect Portal UI for full tree")
+    end
+end
+
+function DIM.scanNativePortalUI()
+    local portalFrame = DIM.getNativePortalFrame()
+    if not portalFrame then
+        addLog("NATIVE PORTAL UI: missing Main.Category.Frames.Portal")
+        return
+    end
+    addLog("NATIVE PORTAL UI: path=" .. portalFrame:GetFullName()
+        .. " visible=" .. tostring(DIM.guiObjectVisible(portalFrame)))
+
+    local ok, descendants = pcall(function() return portalFrame:GetDescendants() end)
+    if not ok then
+        addLog("NATIVE PORTAL UI: could not read descendants")
+        return
+    end
+
+    local count = 0
+    for _, object in ipairs(descendants) do
+        if object:IsA("GuiObject") then
+            local textValue = ""
+            if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
+                textValue = tostring(object.Text or ""):gsub("\n", " ")
+            end
+            local active = object:IsA("GuiButton") and tostring(object.Active) or "n/a"
+            local visible = tostring(DIM.guiObjectVisible(object))
+            addLog(string.format("  PORTAL UI | %s | visible=%s | active=%s | text=%s | %s",
+                object.ClassName, visible, active, textValue:sub(1, 42), object:GetFullName()))
+            count = count + 1
+        elseif object:IsA("ValueBase") then
+            local valueText = tostring(object.Value)
+            addLog("  PORTAL VALUE | " .. object.ClassName .. " | " .. object.Name
+                .. "=" .. valueText:sub(1, 64) .. " | " .. object:GetFullName())
+            count = count + 1
+        end
+        if count >= 55 then
+            addLog("NATIVE PORTAL UI: output capped at 55 objects")
+            break
+        end
+    end
+
+    local container = portalFrame:FindFirstChild("Container", true)
+    local confirm = container and container:FindFirstChild("Confirm", true)
+    if confirm then
+        local buttonObject = DIM.resolveGuiButton(confirm)
+        addLog("NATIVE PORTAL CONFIRM: found=" .. tostring(true)
+            .. " class=" .. confirm.ClassName
+            .. " visible=" .. tostring(DIM.guiObjectVisible(confirm))
+            .. " button=" .. tostring(buttonObject and buttonObject:GetFullName() or "none"))
+    else
+        addLog("NATIVE PORTAL CONFIRM: not found")
+    end
+end
+
+
+function DIM.readPortalConfirmationState()
+    local portalFrame = DIM.getNativePortalFrame()
+    if not portalFrame then return nil, nil, nil, "Portal frame missing" end
+    local container = portalFrame:FindFirstChild("Container")
+    if not container then return nil, nil, nil, "Portal container missing" end
+
+    local confirmObject = container:FindFirstChild("Confirm", true)
+    local confirmButton = confirmObject and DIM.resolveGuiButton(confirmObject) or nil
+    local teleportValue = container:FindFirstChild("TeleportTo", true)
+    local detailsObject = container:FindFirstChild("Details", true)
+    local detailsText = detailsObject and tostring(detailsObject.Text or "") or ""
+    local teleportText = teleportValue and tostring(teleportValue.Value or "") or ""
+    return confirmButton, teleportText, detailsText, nil
+end
+
+function DIM.confirmDestinationPortalTravel(dimensionNumber, row)
+    local targetName = "Dimension " .. tostring(dimensionNumber)
+    if not row or row.destination ~= dimensionNumber then
+        return false, "portal row does not explicitly match " .. targetName
+    end
+
+    local prompt = row.prompt
+    if not prompt or not prompt.Parent then
+        return false, "destination portal has no associated ProximityPrompt"
+    end
+    local actionText = tostring(prompt.ActionText or ""):lower()
+    local objectText = tostring(prompt.ObjectText or ""):lower()
+    if not actionText:find("enter portal", 1, true)
+        or not DIM.matchesDimensionText(objectText, dimensionNumber) then
+        return false, "prompt label does not verify " .. targetName
+    end
+
+    local confirmButton, teleportText, detailsText
+    local deadline = os.clock() + 6
+    repeat
+        confirmButton, teleportText, detailsText = DIM.readPortalConfirmationState()
+        if confirmButton and confirmButton.Parent and DIM.guiObjectVisible(confirmButton) then break end
+        task.wait(0.2)
+    until os.clock() >= deadline
+
+    if not confirmButton or not confirmButton.Parent or not DIM.guiObjectVisible(confirmButton) then
+        return false, "native Confirm Travel button did not become visible"
+    end
+
+    local confirmText = ""
+    if confirmButton:IsA("TextButton") then
+        confirmText = tostring(confirmButton.Text or "")
+    end
+    if not confirmText:lower():find("confirm travel", 1, true) then
+        return false, "native confirmation control text was not Confirm Travel"
+    end
+
+    addLog("PORTAL CONFIRM: prompt=" .. tostring(prompt.ActionText) .. "/" .. tostring(prompt.ObjectText)
+        .. " | target=" .. targetName)
+    addLog("PORTAL CONFIRM: TeleportTo=" .. (teleportText ~= "" and teleportText or "<blank>")
+        .. " | details=" .. (detailsText ~= "" and detailsText:gsub("\n", " "):sub(1, 100) or "<blank>"))
+
+    local clicked, method = DIM.activateNativeGuiButton(confirmButton)
+    if not clicked then
+        return false, "Confirm Travel activation failed: " .. tostring(method)
+    end
+    addLog("PORTAL CONFIRM: clicked Confirm Travel via " .. tostring(method)
+        .. " | " .. confirmButton:GetFullName())
+    return true, method
+end
+
+function DIM.openNativeDimensionMenu()
+    local portalFrame = DIM.getNativePortalFrame()
+    if portalFrame and DIM.guiObjectVisible(portalFrame) then
+        addLog("DIMENSIONS MENU: native Portal frame is already visible")
+        return true
+    end
+
+    local opener = DIM.findTravelMenuButton({})
+    if not opener then
+        addLog("DIMENSIONS MENU: no verified Portal navigation button; approach an in-world portal first")
+        return false
+    end
+    local ok, method = DIM.activateNativeGuiButton(opener)
+    addLog("DIMENSIONS MENU: " .. (ok and "opened via " or "open failed via ")
+        .. tostring(method) .. " | " .. opener:GetFullName())
+    if not ok then return false end
+    task.wait(0.45)
+    portalFrame = DIM.getNativePortalFrame()
+    return portalFrame ~= nil and DIM.guiObjectVisible(portalFrame)
+end
+
+local function dimensionPortalAncestorNames(instance)
+    local pieces = {}
+    local node = instance
+    for _ = 1, 6 do
+        if not node or node == Workspace then break end
+        pieces[#pieces + 1] = tostring(node.Name or "")
+        node = node.Parent
+    end
+    return table.concat(pieces, " "):lower()
+end
+
+function DIM.portalDestinationFromText(text)
+    local value = tostring(text or ""):lower()
+    for n = 1, 6 do
+        if DIM.matchesDimensionText(value, n)
+            or value:find("dim%s*" .. tostring(n) .. "%f[%D]")
+            or value:find("portal%s*" .. tostring(n) .. "%f[%D]") then
+            return n
+        end
+    end
+    return nil
+end
+
+local function dimensionPortalPartFor(instance)
+    if not instance then return nil end
+    if instance:IsA("BasePart") then return instance end
+    local node = instance.Parent
+    for _ = 1, 8 do
+        if not node or node == Workspace then break end
+        if node:IsA("BasePart") then return node end
+        node = node.Parent
+    end
+    return nil
+end
+
+local function dimensionPortalContext(part)
+    local pieces = {dimensionPortalAncestorNames(part)}
+    local node = part
+    local modelRoot = part
+    for _ = 1, 5 do
+        if not node or node == Workspace then break end
+        if node:IsA("Model") then modelRoot = node end
+        node = node.Parent
+    end
+
+    -- Portal destination labels commonly live on a BillboardGui/SurfaceGui
+    -- attached to the portal model rather than on the visible portal part.
+    local ok, descendants = pcall(function() return modelRoot:GetDescendants() end)
+    if ok then
+        local added = 0
+        for _, child in ipairs(descendants) do
+            if child:IsA("TextLabel") or child:IsA("TextButton") or child:IsA("TextBox") then
+                local text = tostring(child.Text or "")
+                if text ~= "" and added < 24 then
+                    pieces[#pieces + 1] = text
+                    added = added + 1
+                end
+            elseif child:IsA("ProximityPrompt") then
+                pieces[#pieces + 1] = tostring(child.ActionText or "")
+                pieces[#pieces + 1] = tostring(child.ObjectText or "")
+            end
+        end
+    end
+
+    -- Some maps store a destination number as a Model/BasePart attribute.
+    local attributeNodes = {part, modelRoot}
+    for _, target in ipairs(attributeNodes) do
+        for _, key in ipairs({"Dimension", "Destination", "TargetDimension", "World", "DimensionNumber"}) do
+            local success, attribute = pcall(function() return target:GetAttribute(key) end)
+            if success and attribute ~= nil then pieces[#pieces + 1] = tostring(attribute) end
+        end
+    end
+    return table.concat(pieces, " "):lower(), modelRoot
+end
+
+function DIM.scanWorldDimensionPortals()
+    local ok, descendants = pcall(function() return Workspace:GetDescendants() end)
+    if not ok then
+        addLog("DIMENSIONS PORTAL SCAN: Workspace descendants unavailable")
+        return {}
+    end
+
+    local byPart = {}
+    local function addCandidate(part, interaction)
+        if not part or not part:IsA("BasePart") or not part:IsDescendantOf(Workspace) then return end
+        local context, modelRoot = dimensionPortalContext(part)
+        if not context:find("portal", 1, true) and not context:find("dimension", 1, true)
+            and not context:find("world gate", 1, true) then
+            return
+        end
+        local row = byPart[part]
+        if not row then
+            row = {
+                part = part,
+                model = modelRoot,
+                context = context,
+                destination = DIM.portalDestinationFromText(context),
+                prompt = nil,
+                clickDetector = nil,
+            }
+            byPart[part] = row
+        end
+        if interaction and interaction:IsA("ProximityPrompt") then row.prompt = interaction end
+        if interaction and interaction:IsA("ClickDetector") then row.clickDetector = interaction end
+    end
+
+    for _, object in ipairs(descendants) do
+        if object:IsA("BasePart") then
+            addCandidate(object, nil)
+        elseif object:IsA("ProximityPrompt") or object:IsA("ClickDetector") then
+            addCandidate(dimensionPortalPartFor(object), object)
+        end
+    end
+
+    local candidates = {}
+    for _, row in pairs(byPart) do
+        if not row.prompt then
+            local okPrompt, prompt = pcall(function() return row.model:FindFirstChildWhichIsA("ProximityPrompt", true) end)
+            if okPrompt then row.prompt = prompt end
+        end
+        if not row.clickDetector then
+            local okClick, click = pcall(function() return row.model:FindFirstChildWhichIsA("ClickDetector", true) end)
+            if okClick then row.clickDetector = click end
+        end
+        candidates[#candidates + 1] = row
+    end
+    table.sort(candidates, function(a, b)
+        local ar = hrp()
+        local da = ar and (a.part.Position - ar.Position).Magnitude or math.huge
+        local db = ar and (b.part.Position - ar.Position).Magnitude or math.huge
+        return da < db
+    end)
+
+    addLog("DIMENSIONS PORTAL SCAN: found " .. tostring(#candidates) .. " portal-like parts")
+    local portalRoot = Workspace:FindFirstChild("Portal")
+    if portalRoot then
+        local children = portalRoot:GetChildren()
+        addLog("DIMENSIONS PORTAL ROOT: " .. portalRoot:GetFullName() .. " | direct children=" .. tostring(#children))
+    end
+    for index, row in ipairs(candidates) do
+        if index > 10 then
+            addLog("DIMENSIONS PORTAL SCAN: output capped at 10 nearest parts")
+            break
+        end
+        local root = hrp()
+        local distance = root and (row.part.Position - root.Position).Magnitude or -1
+        local interaction = row.prompt and ("prompt=" .. tostring(row.prompt.ActionText) .. "/" .. tostring(row.prompt.ObjectText)
+            .. " | promptPath=" .. row.prompt:GetFullName()
+            .. " | maxDist=" .. tostring(row.prompt.MaxActivationDistance)
+            .. " | key=" .. tostring(row.prompt.KeyboardKeyCode))
+            or (row.clickDetector and "ClickDetector") or (row.part:FindFirstChild("TouchInterest") and "TouchInterest") or "touch candidate"
+        local pos = row.part.Position
+        local size = row.part.Size
+        addLog(string.format("  PORTAL %02d | dest=%s | dist=%.1f | pos=(%.1f,%.1f,%.1f) | size=(%.1f,%.1f,%.1f) | CanTouch=%s | %s | %s",
+            index, tostring(row.destination or "unknown"), distance,
+            pos.X, pos.Y, pos.Z, size.X, size.Y, size.Z, tostring(row.part.CanTouch), interaction, row.part:GetFullName()))
+    end
+    if #candidates == 0 then
+        addLog("DIMENSIONS PORTAL SCAN: no portal-named parts found; check whether the portal is streamed in or named differently")
+    end
+    return candidates
+end
+
+function DIM.findWorldDimensionPortal(dimensionNumber)
+    local candidates = DIM.scanWorldDimensionPortals()
+    local matches = {}
+    for _, row in ipairs(candidates) do
+        if row.destination == dimensionNumber then
+            matches[#matches + 1] = row
+        end
+    end
+    if #matches == 0 then
+        addLog("DIMENSIONS PORTAL: no portal explicitly identified as Dimension " .. tostring(dimensionNumber))
+        return nil
+    end
+    table.sort(matches, function(a, b)
+        local root = hrp()
+        local da = root and (a.part.Position - root.Position).Magnitude or math.huge
+        local db = root and (b.part.Position - root.Position).Magnitude or math.huge
+        return da < db
+    end)
+    if #matches > 1 then
+        addLog("DIMENSIONS PORTAL: multiple candidates match Dimension " .. tostring(dimensionNumber)
+            .. "; using nearest marked portal")
+    end
+    return matches[1]
+end
+
+function DIM.approachAndActivatePortal(row)
+    if not row or not row.part or not row.part.Parent then return false, "portal part unavailable" end
+    local character = LP.Character
+    local root = hrp()
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if not (character and root and humanoid and humanoid.Health > 0) then
+        return false, "living character/root unavailable"
+    end
+
+    local prompt = row.prompt
+    local part = row.part
+    if prompt and prompt.Parent then
+        local promptNode = prompt.Parent
+        for _ = 1, 5 do
+            if not promptNode then break end
+            if promptNode:IsA("BasePart") then
+                part = promptNode
+                break
+            end
+            promptNode = promptNode.Parent
+        end
+    end
+    local maxDistance = prompt and tonumber(prompt.MaxActivationDistance) or 8
+    if not maxDistance or maxDistance <= 0 then maxDistance = 8 end
+    local standOff = math.max(2, math.min(5, maxDistance - 1))
+    local targetPosition = part.Position + part.CFrame.LookVector * standOff + Vector3.new(0, 1.5, 0)
+    local okMove, moveError = pcall(function()
+        root.Anchored = false
+        root.CFrame = CFrame.lookAt(targetPosition, part.Position)
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.AssemblyAngularVelocity = Vector3.zero
+    end)
+    if not okMove then return false, "approach failed: " .. tostring(moveError) end
+
+    task.wait(0.35)
+    if not part.Parent or LP.Character ~= character or humanoid.Health <= 0 then
+        return false, "portal/character changed during approach"
+    end
+
+    local attempts = {}
+    if prompt and prompt.Parent and prompt.Enabled then
+        if type(fireproximityprompt) == "function" then
+            local fired, err = pcall(fireproximityprompt, prompt)
+            attempts[#attempts + 1] = fired and "ProximityPrompt" or ("prompt failed: " .. tostring(err))
+            if fired then return true, "fireproximityprompt" end
+        end
+        local keyCode = prompt.KeyboardKeyCode
+        if keyCode and keyCode ~= Enum.KeyCode.Unknown then
+            local okService, vim = pcall(function() return game:GetService("VirtualInputManager") end)
+            if okService and vim then
+                local fired = pcall(function()
+                    vim:SendKeyEvent(true, keyCode, false, game)
+                    task.wait(0.08)
+                    vim:SendKeyEvent(false, keyCode, false, game)
+                end)
+                attempts[#attempts + 1] = fired and ("prompt key " .. keyCode.Name) or "prompt key failed"
+                if fired then return true, "VirtualInputManager prompt key" end
+            end
+        end
+    end
+
+    local click = row.clickDetector
+    if click and click.Parent and type(fireclickdetector) == "function" then
+        local fired, err = pcall(fireclickdetector, click)
+        attempts[#attempts + 1] = fired and "ClickDetector" or ("click failed: " .. tostring(err))
+        if fired then return true, "fireclickdetector" end
+    end
+
+    if type(firetouchinterest) == "function" then
+        local touched, err = pcall(function()
+            firetouchinterest(root, part, 0)
+            task.wait(0.10)
+            firetouchinterest(root, part, 1)
+        end)
+        attempts[#attempts + 1] = touched and "touch" or ("touch failed: " .. tostring(err))
+        if touched then return true, "firetouchinterest" end
+    end
+
+    return false, #attempts > 0 and table.concat(attempts, ", ") or "no supported prompt/click/touch interaction found"
+end
+
+function DIM.requestDimensionTravel(dimensionNumber)
+    if S.dimensionBusy then
+        addLog("DIMENSIONS: another travel request is already running")
+        return
+    end
+    if DIM.dimensionAutomationBusy() then
+        addLog("DIMENSIONS BLOCKED: stop Kurama, fruit, case, farm, quest, training, and other movement automation first")
+        if S.dimensionStatusLabel and S.dimensionStatusLabel.Parent then
+            S.dimensionStatusLabel.Text = "Blocked | stop active automation first"
+        end
+        return
+    end
+
+    S.dimensionBusy = true
+    task.spawn(function()
+        local targetName = "Dimension " .. tostring(dimensionNumber)
+        local initialDimension = DIM.readCurrentDimension()
+        if initialDimension == targetName then
+            addLog("DIMENSIONS: already in " .. targetName)
+            if S.dimensionStatusLabel and S.dimensionStatusLabel.Parent then
+                S.dimensionStatusLabel.Text = "Current: " .. targetName
+            end
+            S.dimensionBusy = false
+            return
+        end
+
+        addLog("DIMENSIONS: requesting " .. targetName .. " from " .. tostring(initialDimension))
+
+        -- Use the destination-labelled physical portal, then complete the game's
+        -- own Confirm Travel step. The portal prompt and model must both match.
+        local portal = DIM.findWorldDimensionPortal(dimensionNumber)
+        if portal then
+            addLog("DIMENSIONS PORTAL: approaching " .. portal.part:GetFullName())
+            local activated, activationMethod = DIM.approachAndActivatePortal(portal)
+            if activated then
+                addLog("DIMENSIONS PORTAL: prompt activated via " .. tostring(activationMethod))
+                if S.dimensionStatusLabel and S.dimensionStatusLabel.Parent then
+                    S.dimensionStatusLabel.Text = "Portal opened | confirming " .. targetName .. "..."
+                end
+
+                local confirmStarted, confirmMethod = DIM.confirmDestinationPortalTravel(dimensionNumber, portal)
+                if confirmStarted then
+                    local portalDeadline = os.clock() + 20
+                    while os.clock() < portalDeadline do
+                        task.wait(0.35)
+                        if DIM.readCurrentDimension() == targetName then
+                            addLog("DIMENSIONS CONFIRMED: portal travel reached " .. targetName)
+                            if S.dimensionStatusLabel and S.dimensionStatusLabel.Parent then
+                                S.dimensionStatusLabel.Text = "Current: " .. targetName
+                            end
+                            S.dimensionBusy = false
+                            return
+                        end
+                    end
+                    addLog("DIMENSIONS NOT CONFIRMED: Confirm Travel was clicked via " .. tostring(confirmMethod)
+                        .. " but SpawnDimension remains " .. tostring(DIM.readCurrentDimension()))
+                    if S.dimensionStatusLabel and S.dimensionStatusLabel.Parent then
+                        S.dimensionStatusLabel.Text = "Confirm clicked | not verified"
+                    end
+                    S.dimensionBusy = false
+                    return
+                else
+                    addLog("DIMENSIONS PORTAL: confirmation not attempted | " .. tostring(confirmMethod))
+                    addLog("DIMENSIONS TIP: leave the portal dialog open and run Scan Portals + UI for diagnostics")
+                    if S.dimensionStatusLabel and S.dimensionStatusLabel.Parent then
+                        S.dimensionStatusLabel.Text = "Portal prompt fired | confirm not found"
+                    end
+                    S.dimensionBusy = false
+                    return
+                end
+            else
+                addLog("DIMENSIONS PORTAL ERROR: " .. tostring(activationMethod))
+                if S.dimensionStatusLabel and S.dimensionStatusLabel.Parent then
+                    S.dimensionStatusLabel.Text = "Portal interaction failed"
+                end
+                S.dimensionBusy = false
+                return
+            end
+        else
+            addLog("DIMENSIONS PORTAL: no destination-labelled portal found; checking native GUI fallback")
+        end
+
+        local targetButton = DIM.findDimensionGuiButton(dimensionNumber)
+        if not targetButton then
+            DIM.openNativeDimensionMenu()
+            task.wait(0.25)
+            targetButton = DIM.findDimensionGuiButton(dimensionNumber)
+        end
+
+        if not targetButton then
+            DIM.scanNativePortalUI()
+            addLog("DIMENSIONS ERROR: no verified " .. targetName
+                .. " destination control exists inside the game's native Portal frame")
+            addLog("DIMENSIONS TIP: approach the physical portal and open its destination interface, then scan again")
+            if S.dimensionStatusLabel and S.dimensionStatusLabel.Parent then
+                S.dimensionStatusLabel.Text = targetName .. " control not found | open Portal UI"
+            end
+            S.dimensionBusy = false
+            return
+        end
+
+        local buttonText = DIM.dimensionButtonText(targetButton)
+        if buttonText:find("locked") then
+            addLog("DIMENSIONS BLOCKED: " .. targetName .. " is marked locked by the game")
+            if S.dimensionStatusLabel and S.dimensionStatusLabel.Parent then
+                S.dimensionStatusLabel.Text = targetName .. " is locked by the game"
+            end
+            S.dimensionBusy = false
+            return
+        end
+
+        local clicked, method = DIM.activateNativeGuiButton(targetButton)
+        if not clicked then
+            addLog("DIMENSIONS ERROR: could not activate " .. targetName .. " | " .. tostring(method))
+            if S.dimensionStatusLabel and S.dimensionStatusLabel.Parent then
+                S.dimensionStatusLabel.Text = "Could not activate " .. targetName
+            end
+            S.dimensionBusy = false
+            return
+        end
+        addLog("DIMENSIONS: selected " .. targetName .. " via " .. tostring(method)
+            .. " | " .. targetButton:GetFullName())
+        if S.dimensionStatusLabel and S.dimensionStatusLabel.Parent then
+            S.dimensionStatusLabel.Text = "Travel requested: " .. targetName .. " | verifying..."
+        end
+
+        local confirmed = false
+        local deadline = os.clock() + 12
+        while os.clock() < deadline do
+            task.wait(0.4)
+            local current = DIM.readCurrentDimension()
+            if current == targetName then
+                confirmed = true
+                break
+            end
+        end
+        local finalDimension = DIM.readCurrentDimension()
+        if confirmed then
+            addLog("DIMENSIONS CONFIRMED: current dimension is now " .. targetName)
+            if S.dimensionStatusLabel and S.dimensionStatusLabel.Parent then
+                S.dimensionStatusLabel.Text = "Current: " .. targetName
+            end
+        else
+            addLog("DIMENSIONS NOT CONFIRMED: SpawnDimension still reads " .. tostring(finalDimension)
+                .. "; destination may be locked, or the native travel action was rejected")
+            if S.dimensionStatusLabel and S.dimensionStatusLabel.Parent then
+                S.dimensionStatusLabel.Text = "Not confirmed | data says " .. tostring(finalDimension)
+            end
+        end
+        S.dimensionBusy = false
+    end)
+end
+-- ============ END NATIVE DIMENSION QUICK-TRAVEL HELPERS ============
+
+local function buildUI()
+    local W, H = 440, 360
+    local sg = make("ScreenGui", {Name = "OGAFS_PanelV54", ResetOnSpawn = false,
+        DisplayOrder = 999999}, LP:WaitForChild("PlayerGui", 10))
+    S.gui = sg
+
+    local main = make("Frame", {Size = UDim2.new(0, W, 0, H), AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundColor3 = T.bg, Active = true}, sg)
+    round(main, 14); stroke(main)
+    local scale = make("UIScale", {}, main)
+    local function fit()
+        local v = sg.AbsoluteSize
+        if v.X > 0 then scale.Scale = math.min(1, (v.X - 16) / W, (v.Y - 16) / H) end
+    end
+    sg:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+    fit()
+
+    local function draggable(handle, target)
+        local moved = false
+        handle.InputBegan:Connect(function(i)
+            if i.UserInputType ~= Enum.UserInputType.Touch
+                and i.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+            local from, pos = i.Position, target.Position
+            moved = false
+            local move, stop
+            move = UserInputService.InputChanged:Connect(function(j)
+                if j == i or j.UserInputType == Enum.UserInputType.MouseMovement then
+                    local d = j.Position - from
+                    if d.Magnitude > 6 then moved = true end
+                    target.Position = UDim2.new(pos.X.Scale, pos.X.Offset + d.X,
+                        pos.Y.Scale, pos.Y.Offset + d.Y)
+                end
+            end)
+            stop = i.Changed:Connect(function()
+                if i.UserInputState == Enum.UserInputState.End then
+                    move:Disconnect(); stop:Disconnect()
+                end
+            end)
+            CONNS[#CONNS + 1] = move
+        end)
+        return function() return moved end
+    end
+
+    local header = make("Frame", {Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 1,
+        Active = true}, main)
+    draggable(header, main)
+    local mark = make("Frame", {Position = UDim2.new(0, 12, 0, 11), Size = UDim2.new(0, 16, 0, 16),
+        Rotation = 45, BackgroundColor3 = T.hot}, header)
+    round(mark, 4)
+    label(header, "OG AFS", 38, 0, 70, 38, 14, T.text, true)
+    local page = label(header, "Home", 112, 0, 160, 38, 11, T.muted)
+
+    local pill = button(sg, "OG AFS", 0, 0, 96, 36, nil, true)
+    pill.Position = UDim2.new(0, 12, 0.3, 0)
+    pill.Visible = false
+    local wasDragged = draggable(pill, pill)
+    pill.Activated:Connect(function()
+        if not wasDragged() then pill.Visible = false; main.Visible = true end
+    end)
+    button(header, "-", W - 74, 5, 30, 28, function() main.Visible = false; pill.Visible = true end)
+    button(header, "X", W - 39, 5, 30, 28, shutdown, true)
+
+    -- Scrollable navigation. Fruits is deliberately placed near the top so it
+    -- remains visible on short/mobile screens instead of being buried below tabs.
+    local side = make("ScrollingFrame", {Position = UDim2.new(0, 0, 0, 38),
+        Size = UDim2.new(0, 84, 1, -38), BackgroundColor3 = T.side,
+        BorderSizePixel = 0, ClipsDescendants = true, Active = true,
+        CanvasSize = UDim2.new(0, 0, 0, 380), ScrollingDirection = Enum.ScrollingDirection.Y,
+        ScrollBarThickness = 3, ScrollBarImageColor3 = T.hot,
+        ElasticBehavior = Enum.ElasticBehavior.WhenScrollable}, main)
+    round(side, 14)
+
+    local pages, tabs = {}, {}
+    local function show(name)
+        for n, p in pairs(pages) do
+            p.Visible = n == name
+            tabs[n].BackgroundColor3 = n == name and T.hot or T.card
+            tabs[n].TextColor3 = n == name and T.text or T.muted
+        end
+        page.Text = name
+    end
+    local navOrder = {"Home", "Dimensions", "Fruits", "Train", "TP", "Farm", "Quest", "Cases", "Kurama", "Broly", "Optimize", "ESP", "Logs"}
+    for i, name in ipairs(navOrder) do
+        pages[name] = make("ScrollingFrame", {Position = UDim2.new(0, 92, 0, 40),
+            Size = UDim2.new(1, -98, 1, -46), BackgroundTransparency = 1, BorderSizePixel = 0,
+            ScrollBarThickness = 3, ScrollBarImageColor3 = T.hot, CanvasSize = UDim2.new(),
+            AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false}, main)
+        local displayName = name == "Fruits" and "FRUITS" or (name == "Dimensions" and "DIMS" or name)
+        tabs[name] = button(side, displayName, 7, 5 + (i - 1) * 30, 70, 28,
+            function() show(name) end, name == "Fruits")
+        local tabStroke = tabs[name]:FindFirstChildOfClass("UIStroke")
+        if tabStroke then tabStroke:Destroy() end
+        if name == "Fruits" then
+            tabs[name].BackgroundColor3 = T.hot
+            tabs[name].TextColor3 = T.text
+        end
+    end
+
+    local function card(p, x, y, w, h)
+        local c = make("Frame", {Position = UDim2.new(0, x, 0, y), Size = UDim2.new(0, w, 0, h),
+            BackgroundColor3 = T.card}, pages[p])
+        round(c, 10); stroke(c)
+        return c
+    end
+
+    for i, stat in ipairs(STAT_NAMES) do
+        local c = card("Home", ((i - 1) % 2) * 82 + 1, math.floor((i - 1) / 2) * 62 + 2, 76, 56)
+        label(c, stat, 9, 7, 64, 12, 10, T.muted)
+        S.statChips[stat] = label(c, "-", 9, 25, 64, 22, 17, T.text, true)
+    end
+
+    local radar = card("Home", 167, 2, 170, 180)
+    label(radar, "Stat balance", 10, 6, 120, 14, 11, T.text, true)
+    local CX, CY, R = 85, 100, 56
+    local function point(i, r)
+        local a = math.rad(-90 + (i - 1) * 60)
+        return Vector2.new(CX + math.cos(a) * r, CY + math.sin(a) * r)
+    end
+    local function line(a, b, col, th, f)
+        f = f or make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0}, radar)
+        local d, m = b - a, (a + b) / 2
+        f.Position = UDim2.new(0, m.X, 0, m.Y)
+        f.Size = UDim2.new(0, d.Magnitude, 0, th)
+        f.Rotation = math.deg(math.atan2(d.Y, d.X))
+        f.BackgroundColor3 = col
+        return f
+    end
+    for i = 1, 6 do
+        for ring = 1, 3 do line(point(i, R * ring / 3), point(i + 1, R * ring / 3), T.line, 1) end
+        line(Vector2.new(CX, CY), point(i, R), T.line, 1)
+        local p = point(i, R + 12)
+        label(radar, STAT_NAMES[i]:sub(1, 3), p.X - 10, p.Y - 6, 22, 12, 9, T.muted)
+    end
+    local edges = {}
+    for i = 1, 6 do edges[i] = line(point(i, 0), point(i + 1, 0), T.amber, 2) end
+
+    task.spawn(function()
+        while true do
+            local vals, top = readStatsCached(), 0
+            for _, v in pairs(vals) do top = math.max(top, v) end
+            local pts = {}
+            for i, stat in ipairs(STAT_NAMES) do
+                local v = vals[stat]
+                if S.statChips[stat] then S.statChips[stat].Text = v and fmt(v) or "-" end
+                pts[i] = point(i, top > 0 and R * (v or 0) / top or 0)
+            end
+            for i = 1, 6 do line(pts[i], pts[i % 6 + 1], T.amber, 2, edges[i]) end
+            task.wait(2.5)
+        end
+    end)
+
+    button(pages.Train, "TP lowest stat", 1, 2, 110, 28, function()
+        local chosen, low = "Strength", math.huge
+        for stat, v in pairs(readStatsCached()) do
+            if v < low then chosen, low = stat, v end
+        end
+        tpBestForStat(chosen)
+    end, true)
+    button(pages.Train, "Scan tiers", 117, 2, 90, 28, scanPadTiers)
+    field(pages.Train, 213, 2, 80, "interval", tostring(S.trainInterval), function(v)
+        S.trainInterval = math.max(0.1, tonumber(v) or 1)
+    end)
+
+    for i, stat in ipairs(STAT_NAMES) do
+        local c = card("Train", 1, 36 + (i - 1) * 44, 336, 38)
+        label(c, stat, 12, 0, 100, 38, 12, T.text, true)
+        button(c, "TP", 160, 6, 46, 26, function() tpBestForStat(stat) end)
+        button(c, "Fire", 212, 6, 56, 26, function() trainOnce(stat) end)
+        toggle(c, 282, 7, function(v)
+            S.train[stat] = v
+            if v then
+                if stat == "Sword" and S.autoSword then equipBestSword() end
+                tpBestForStat(stat)
+            end
+        end)
+    end
+
+    local sc = card("Train", 1, 36 + 6 * 44, 336, 48)
+    label(sc, "Auto best sword", 12, 2, 150, 18, 11, T.text, true)
+    local swLbl = label(sc, "sword: -", 12, 20, 200, 16, 9, T.muted)
+    button(sc, "Equip now", 212, 11, 60, 26, function()
+        local b = equipBestSword(true)
+        if b and swLbl.Parent then swLbl.Text = string.format("sword: %s x%s", b.name, fmt(b.mult)) end
+    end)
+    toggle(sc, 282, 12, function(v)
+        S.autoSword = v
+        addLog("auto sword = " .. tostring(v))
+        if v then
+            local b = equipBestSword(true)
+            if b and swLbl.Parent then swLbl.Text = string.format("sword: %s x%s", b.name, fmt(b.mult)) end
+        end
+    end, S.autoSword)
+    task.spawn(function()
+        while true do
+            task.wait(3)
+            local b = bestOwnedSword()
+            if b and swLbl and swLbl.Parent then
+                swLbl.Text = string.format("sword: %s x%s", b.name, fmt(b.mult))
+            end
+        end
+    end)
+
+    -- ============ DIMENSIONS TAB ============
+    do
+    local dc = card("Dimensions", 1, 2, 336, 164)
+    label(dc, "Native Dimension Travel | 1 through 6", 12, 7, 270, 22, 12, T.text, true)
+    S.dimensionStatusLabel = label(dc, "Current: " .. tostring(DIM.readCurrentDimension()), 12, 31, 312, 18, 9, T.amber)
+    local dimensionButtons = {1, 2, 3, 4, 5, 6}
+    for index, dimensionNumber in ipairs(dimensionButtons) do
+        local col = (index - 1) % 3
+        local row = math.floor((index - 1) / 3)
+        local targetDimension = dimensionNumber
+        button(dc, "Dimension " .. tostring(targetDimension), 12 + col * 106, 58 + row * 38,
+            98, 32, function()
+                DIM.requestDimensionTravel(targetDimension)
+            end, targetDimension == 1)
+    end
+    button(dc, "Open travel menu", 12, 136, 148, 24, function()
+        task.spawn(function()
+            if not DIM.openNativeDimensionMenu() then
+                addLog("DIMENSIONS MENU: no visible Quick Travel / Teleport button found; open the game's menu manually")
+            end
+            DIM.scanDimensionTravelUI()
+        end)
+    end)
+    button(dc, "Scan Portals + UI", 170, 136, 154, 24, function()
+        DIM.scanWorldDimensionPortals()
+        DIM.scanDimensionTravelUI()
+        DIM.scanNativePortalUI()
+    end)
+
+    local di = card("Dimensions", 1, 174, 336, 98)
+    label(di, "How this works", 12, 7, 180, 18, 11, T.text, true)
+    label(di, "Uses the matching portal prompt, then Confirm Travel.", 12, 28, 312, 16, 9, T.muted)
+    label(di, "Checks portal destination before confirming travel.", 12, 48, 312, 16, 9, T.amber)
+    label(di, "Stop movement automation before changing dimensions.", 12, 68, 312, 16, 9, T.muted)
+
+    task.spawn(function()
+        while S.gui and S.gui.Parent do
+            task.wait(2)
+            if S.dimensionStatusLabel and S.dimensionStatusLabel.Parent and not S.dimensionBusy then
+                S.dimensionStatusLabel.Text = "Current: " .. tostring(DIM.readCurrentDimension())
+            end
+        end
+    end)
+    -- ============ END DIMENSIONS TAB ============
+    end
+
+    -- TP TAB
+    local function buildTPPage()
+        for _, e in ipairs(S.tpEntries) do
+            if e.card and e.card.Parent then e.card:Destroy() end
+        end
+        S.tpEntries = {}
+        local y = 2
+
+        local swordHdr = card("TP", 1, y, 336, 22)
+        label(swordHdr, "Sword - trains via Dummy (no pad)", 8, 0, 320, 22, 11, T.hot, true)
+        y = y + 24
+        local swordRow = card("TP", 1, y, 336, 34)
+        label(swordRow, "Dummy x5 -> hit to train Sword", 8, 0, 240, 34, 10, T.text)
+        button(swordRow, "TP", 276, 4, 56, 26, function()
+            local dummy = nearestDummy(99999, "")
+            local h = hrp()
+            if dummy and h then
+                local r = dummy:FindFirstChild("HumanoidRootPart") or dummy.PrimaryPart
+                if r then
+                    h.Anchored = false
+                    h.CFrame = CFrame.new(r.Position + Vector3.new(0, 0, 4))
+                    addLog("TP Dummy (Sword)")
+                end
+            else
+                addLog("no dummies found")
+            end
+        end, true)
+        y = y + 38
+
+        for _, stat in ipairs(STAT_NAMES) do
+            if stat ~= "Sword" then
+                local pads = getPads(stat)
+                local hdr = card("TP", 1, y, 336, 22)
+                label(hdr, stat .. " (" .. #pads .. " pads)", 8, 0, 320, 22, 11, T.hot, true)
+                y = y + 24
+                local infos = {}
+                for _, p in ipairs(pads) do infos[#infos + 1] = padInfo(p) end
+                table.sort(infos, function(a, b)
+                    return (a.req or math.huge) < (b.req or math.huge)
+                end)
+                if #infos == 0 then
+                    local c = card("TP", 1, y, 336, 24)
+                    label(c, "no pads found", 8, 0, 320, 24, 10, T.muted)
+                    y = y + 26
+                else
+                    for _, inf in ipairs(infos) do
+                        local c = card("TP", 1, y, 336, 32)
+                        local areaText = tostring(inf.area or "?")
+                        local reqText = inf.req and fmt(inf.req) or "?"
+                        local multText = inf.mult and ("x" .. fmt(inf.mult)) or "x?"
+                        local lbl = label(c,
+                            string.format("%s  req %s  %s", areaText, reqText, multText),
+                            8, 0, 256, 32, 10, T.text)
+                        button(c, "TP", 276, 3, 56, 26, function()
+                            local h = hrp()
+                            if h and inf.pad and inf.pad.Parent then
+                                h.Anchored = false
+                                h.CFrame = CFrame.new(inf.pad.Position + Vector3.new(0, 2.5, 0))
+                                addLog(string.format("TP %s [req %s] @(%d,%d,%d)",
+                                    areaText, reqText,
+                                    math.floor(inf.pad.Position.X), math.floor(inf.pad.Position.Y), math.floor(inf.pad.Position.Z)))
+                            else
+                                addLog("TP failed: pad/character missing")
+                            end
+                        end, false)
+                        S.tpEntries[#S.tpEntries + 1] = {
+                            stat = stat, area = areaText, req = inf.req,
+                            mult = inf.mult, label = lbl, card = c
+                        }
+                        y = y + 34
+                    end
+                end
+                y = y + 4
+            end
+        end
+    end
+    buildTPPage()
+
+    task.spawn(function()
+        while true do
+            task.wait(2)
+            local vals = readStatsCached()
+            for _, e in ipairs(S.tpEntries) do
+                local cur = vals[e.stat] or 0
+                local eligible = e.req and e.req <= cur + 0.5
+                local status = eligible and "OK" or "LOCKED"
+                if e.label and e.label.Parent then
+                    e.label.Text = string.format("%s  req %s  x%s  [%s]",
+                        e.area,
+                        e.req and fmt(e.req) or "?",
+                        e.mult and fmt(e.mult) or "?",
+                        status)
+                    e.label.TextColor3 = eligible and T.text or T.muted
+                end
+            end
+        end
+    end)
+
+    local f = card("Farm", 1, 2, 336, 140)
+    label(f, "Auto farm dummies", 12, 8, 200, 24, 13, T.text, true)
+    toggle(f, 282, 8, function(v) S.farmOn = v end)
+    field(f, 12, 48, 200, "name filter", "", function(v) S.farmName = v end)
+    field(f, 220, 48, 104, "interval", "0.5", function(v)
+        S.farmInterval = math.max(0.1, tonumber(v) or 0.5)
+    end)
+    button(f, "Attack now", 12, 92, 150, 34, function()
+        addLog("farmOnce=" .. tostring(farmOnce()))
+    end, true)
+    button(f, "TP dummy", 174, 92, 150, 34, function()
+        local d, h = nearestDummy(3000, S.farmName), hrp()
+        local r = d and (d:FindFirstChild("HumanoidRootPart") or d.PrimaryPart)
+        if h and r then
+            h.Anchored = false
+            h.CFrame = CFrame.new(r.Position + Vector3.new(0, 0, 4))
+        end
+    end)
+
+    local mc = card("Farm", 1, 148, 336, 116)
+    label(mc, "Spawned mobs (health-source test)", 12, 7, 250, 22, 12, T.text, true)
+    button(mc, "Scan mobs", 12, 38, 96, 30, scanSpawnedMobs, true)
+    button(mc, "TP nearest", 116, 38, 96, 30, teleportToNearestSpawnedMob)
+    button(mc, "Test 1 hit", 220, 38, 104, 30, testOneSpawnedMobHit)
+    label(mc, "One swing. Reads displayed HP, not just Humanoid.Health.", 12, 78, 312, 18, 9, T.amber)
+
+    local mg = card("Farm", 1, 270, 336, 126)
+    label(mg, "Auto spawned-mob grinder", 12, 7, 230, 22, 12, T.text, true)
+    S.mobToggleSet = toggle(mg, 282, 7, function(v)
+        S.mobAuto = v
+        if v then
+            S.mobSkippedTargets = setmetatable({}, {__mode = "k"})
+            S.mobNoTargetLogAt = 0
+            S.mobAdaptiveDelay = math.max(0.5, tonumber(S.mobAttackInterval) or 0.75)
+            addLog("AUTO MOBS ON: lowest-HP target; base pacing per target; backoff after 2 consecutive misses")
+            if S.autoSword then pcall(equipBestSword) end
+        else
+            addLog("AUTO MOBS OFF: grinder stopped")
+            setMobStatus("Stopped")
+        end
+    end)
+    field(mg, 12, 39, 112, "name filter", S.mobNameFilter, function(v)
+        S.mobNameFilter = tostring(v or "")
+        S.mobSkippedTargets = setmetatable({}, {__mode = "k"})
+        addLog("AUTO MOBS filter = " .. (S.mobNameFilter ~= "" and S.mobNameFilter or "*"))
+    end)
+    field(mg, 132, 39, 55, "max HP", tostring(S.mobMaxHealth), function(v)
+        S.mobMaxHealth = math.max(0, tonumber(v) or 300)
+        S.mobSkippedTargets = setmetatable({}, {__mode = "k"})
+        addLog("AUTO MOBS max target HP = " .. (S.mobMaxHealth > 0 and fmt(S.mobMaxHealth) or "unlimited"))
+    end)
+    field(mg, 195, 39, 58, "min sec", tostring(S.mobAttackInterval), function(v)
+        S.mobAttackInterval = math.max(0.5, tonumber(v) or 0.75)
+        S.mobAdaptiveDelay = S.mobAttackInterval
+        addLog("AUTO MOBS requested minimum interval = " .. tostring(S.mobAttackInterval) .. "s")
+    end)
+    field(mg, 261, 39, 63, "max hits", tostring(S.mobMaxHitsPerTarget), function(v)
+        S.mobMaxHitsPerTarget = math.max(1, math.floor(tonumber(v) or 80))
+        addLog("AUTO MOBS max hits/target = " .. tostring(S.mobMaxHitsPerTarget))
+    end)
+    button(mg, "Clear skipped", 12, 77, 100, 28, function()
+        S.mobSkippedTargets = setmetatable({}, {__mode = "k"})
+        addLog("AUTO MOBS: skipped-target list cleared")
+    end)
+    S.mobStatusLabel = label(mg, "Off | max HP 300 | min delay 0.75s", 120, 78, 204, 26, 9, T.amber)
+    label(mg, "Resets to base interval per target; backs off only after 2 consecutive misses.", 12, 106, 312, 14, 8, T.muted)
+
+    local q = card("Quest", 1, 2, 336, 120)
+    label(q, "Auto quest (sequential)", 12, 8, 170, 24, 13, T.text, true)
+    field(q, 190, 6, 80, "interval", "1.5", function(v)
+        S.questInterval = math.max(0.5, tonumber(v) or 1.5)
+    end)
+    toggle(q, 282, 8, function(v)
+        S.questAuto = v
+        if not v and S.questFarm then
+            S.questFarm = false
+            S.farmOn = false
+        end
+        addLog("Auto Quest = " .. tostring(v))
+    end)
+    S.questGoalLabel = label(q, "goal: -", 12, 40, 312, 14, 10, T.amber, true)
+    S.questParsedLabel = label(q, "", 12, 58, 312, 12, 9, T.muted)
+    button(q, "Read now", 12, 80, 150, 30, runQuestCycle, true)
+    button(q, "Dump text", 174, 80, 150, 30, dumpQuestTexts)
+
+    local b = card("Quest", 1, 128, 336, 80)
+    label(b, "Auto Boom", 12, 8, 120, 24, 13, T.text, true)
+    field(b, 190, 6, 80, "interval", "2.5", function(v)
+        S.boomInterval = math.max(0.5, tonumber(v) or 2.5)
+    end)
+    toggle(b, 282, 8, function(v) S.boomOn = v end)
+    button(b, "Interact Boom", 12, 42, 312, 28, function() interactNPCByName("Boom") end)
+
+    -- ============ CASES TAB ============
+    local cc = card("Cases", 1, 2, 336, 154)
+    label(cc, "Chikara case collector", 12, 8, 220, 24, 13, T.text, true)
+    toggle(cc, 282, 8, function(v)
+        S.caseAuto = v
+        addLog("Auto Cases = " .. tostring(v))
+        if v then
+            S.caseAttempted = {}
+            addLog("Auto Cases owns character movement; Train/Farm/Quest/Boom movement is paused")
+        end
+    end)
+    label(cc, "Interval", 12, 43, 48, 24, 9, T.muted)
+    field(cc, 62, 40, 74, "seconds", tostring(S.caseInterval), function(v)
+        S.caseInterval = math.max(0.75, tonumber(v) or 1.5)
+    end)
+    label(cc, "Max dist", 150, 43, 54, 24, 9, T.muted)
+    field(cc, 205, 40, 119, "studs", tostring(S.caseMaxDistance), function(v)
+        S.caseMaxDistance = math.max(100, tonumber(v) or 50000)
+    end)
+    button(cc, "Scan", 12, 78, 94, 30, scanCaseObjects, true)
+    button(cc, "TP nearest", 113, 78, 100, 30, tpNearestCase)
+    button(cc, "Collect once", 220, 78, 104, 30, function()
+        collectNearestCase(true)
+    end)
+    S.caseStatusLabel = label(cc, "Sources: Scriptable.ChikaraBoxes / MouseIgnore.ChikaraCrate", 12, 119, 312, 20, 9, T.muted)
+
+    local ci = card("Cases", 1, 164, 336, 76)
+    label(ci, "Interaction order", 12, 7, 150, 18, 11, T.text, true)
+    label(ci, "Mouse click  >  ClickDetector  >  Prompt  >  Touch", 12, 28, 312, 16, 9, T.amber)
+    label(ci, "Use Scan first if the case is not detected or collected.", 12, 48, 312, 16, 9, T.muted)
+    -- ============ END CASES TAB ============
+
+    -- ============ FRUITS TAB ============
+    local fc = card("Fruits", 1, 2, 336, 166)
+    label(fc, "Fruit special-power collector", 12, 8, 250, 24, 13, T.text, true)
+    toggle(fc, 282, 8, function(v)
+        S.fruitAuto = v
+        if v then
+            S.fruitAttempted = {}
+            S.fruitLastWaitLogAt = 0
+            addLog("AUTO FRUITS ON: scans Workspace.FruitSpawners and name-matched fruit objects")
+            addLog("AUTO FRUITS owns character movement; it waits while Kurama or another movement automation is active")
+        else
+            addLog("AUTO FRUITS OFF: collector stopped")
+            if S.fruitStatusLabel and S.fruitStatusLabel.Parent then
+                S.fruitStatusLabel.Text = "Stopped"
+            end
+        end
+    end)
+    label(fc, "Interval", 12, 43, 48, 24, 9, T.muted)
+    field(fc, 62, 40, 74, "seconds", tostring(S.fruitInterval), function(v)
+        S.fruitInterval = math.max(1.0, tonumber(v) or 2.0)
+    end)
+    label(fc, "Max dist", 150, 43, 54, 24, 9, T.muted)
+    field(fc, 205, 40, 119, "studs", tostring(S.fruitMaxDistance), function(v)
+        S.fruitMaxDistance = math.max(100, tonumber(v) or 50000)
+    end)
+    button(fc, "Scan fruits", 12, 78, 94, 30, scanFruitObjects, true)
+    button(fc, "TP nearest", 113, 78, 100, 30, tpNearestFruit)
+    button(fc, "Collect once", 220, 78, 104, 30, function()
+        collectNearestFruit(true, true)
+    end)
+    S.fruitStatusLabel = label(fc, "Source: Workspace.FruitSpawners | waiting for scan", 12, 119, 312, 20, 9, T.muted)
+
+    local fi = card("Fruits", 1, 174, 336, 92)
+    label(fi, "Collection method", 12, 7, 160, 18, 11, T.text, true)
+    label(fi, "Teleport + touch  >  ProximityPrompt  >  ClickDetector", 12, 28, 312, 16, 9, T.amber)
+    label(fi, "Auto collection pauses while Kurama automation owns movement.", 12, 49, 312, 16, 9, T.muted)
+    label(fi, "Use Scan fruits and send its Logs output if no fruit is found.", 12, 67, 312, 16, 9, T.muted)
+    -- ============ END FRUITS TAB ============
+
+    -- ============ KURAMA TAB ============
+    local kc = card("Kurama", 1, 2, 336, 202)
+    label(kc, "Unified Auto Boss Farm | Join + Fight + Repeat", 12, 7, 264, 22, 11, T.text, true)
+    S.kuramaMasterToggleSet = toggle(kc, 282, 7, function(v)
+        S.kuramaMasterEnabled = v
+        S.kuramaAutoJoin = v
+        S.kuramaRepeatPending = v
+        S.kuramaAuto = false
+        S.kuramaRuntimeErrorCount = 0
+        if v then
+            S.kuramaRespawnPending = false
+            S.kuramaDeadCharacter = nil
+            S.kuramaRespawnCharacter = nil
+            S.kuramaRespawnCharacterAt = 0
+            S.kuramaMustRejoinAfterRespawn = false
+            S.kuramaJoinEquipSent = false
+            S.kuramaJoinLastNoTargetLog = 0
+            S.kuramaBossMissingSince = 0
+            kuramaStatsReset()
+            S.kuramaJoinedAwaitingBoss = false
+            S.kuramaJoinConfirmedAt = 0
+            S.kuramaPhase = "STARTING"
+            KS.sessionStartedAt = os.clock()
+            addLog("KURAMA UNIFIED CONTROLLER ON: equip 5 -> join -> detect live boss -> Palm Rotation -> validated escape -> repeat")
+            S.kuramaJoinEquipSent = kuramaPressSlot5()
+            if kuramaStartCycleForLiveBoss() then
+                addLog("KURAMA UNIFIED CONTROLLER: active boss found; combat starting")
+            else
+                kuramaSetPhase("JOINING", "Finding World Boss join prompt...")
+            end
+        else
+            S.kuramaMasterEnabled = false
+            S.kuramaAutoJoin = false
+            S.kuramaRepeatPending = false
+            S.kuramaAuto = false
+            S.kuramaRespawnPending = false
+            S.kuramaDeadCharacter = nil
+            S.kuramaRespawnCharacter = nil
+            S.kuramaMustRejoinAfterRespawn = false
+            S.kuramaJoinedAwaitingBoss = false
+            S.kuramaJoinConfirmedAt = 0
+            stopKuramaEvasion()
+            S.kuramaPhase = "OFF"
+            addLog("KURAMA UNIFIED CONTROLLER OFF: join, combat and repeat mode disarmed")
+            kuramaSetStatus("Stopped")
+        end
+        kuramaStatsUpdateUI()
+    end)
+    -- Legacy control references now point to the unified toggle's visual setter.
+    S.kuramaToggleSet = S.kuramaMasterToggleSet
+    S.kuramaJoinToggleSet = S.kuramaMasterToggleSet
+
+    button(kc, "Scan boss", 12, 38, 72, 27, scanKurama, true)
+    button(kc, "Press 5", 90, 38, 65, 27, kuramaPressSlot5)
+    button(kc, "Test X", 161, 38, 65, 27, kuramaCastX)
+    button(kc, "Scan CD", 232, 38, 92, 27, function() scanPalmRotationCooldownUI(true) end)
+
+    field(kc, 12, 76, 58, "fallback s", tostring(S.kuramaCooldown), function(v)
+        S.kuramaCooldown = math.max(1, math.min(120, tonumber(v) or 12))
+        addLog("KURAMA fallback cooldown set to " .. tostring(S.kuramaCooldown) .. "s")
+    end)
+    field(kc, 78, 76, 58, "offset", tostring(S.kuramaCornerOffset), function(v)
+        local requested = tonumber(v) or 500
+        S.kuramaCornerOffset = math.max(500, math.min(2000, requested))
+        addLog("KURAMA corner offset set to " .. tostring(S.kuramaCornerOffset) .. " studs per axis")
+    end)
+    field(kc, 144, 76, 58, "TP sec", tostring(S.kuramaCornerInterval), function(v)
+        S.kuramaCornerInterval = math.max(0.75, math.min(8, tonumber(v) or 1.25))
+        addLog("KURAMA TP interval set to " .. tostring(S.kuramaCornerInterval) .. "s")
+    end)
+    field(kc, 210, 76, 58, "min dist", tostring(S.kuramaMinDistance), function(v)
+        S.kuramaMinDistance = math.max(500, math.min(1800, tonumber(v) or 500))
+        addLog("KURAMA minimum live distance set to " .. tostring(S.kuramaMinDistance) .. " studs")
+    end)
+    field(kc, 276, 76, 48, "stop %", tostring(S.kuramaStopHPPercent), function(v)
+        S.kuramaStopHPPercent = math.max(0, math.min(90, tonumber(v) or 0))
+        if S.kuramaStopHPPercent <= 0 then
+            addLog("KURAMA emergency HP percentage stop DISABLED (0%); player-defeated stop remains active")
+        else
+            addLog("KURAMA emergency HP stop set to " .. tostring(S.kuramaStopHPPercent) .. "%")
+        end
+    end)
+    S.kuramaStatusLabel = label(kc, "OFF | unified auto join + Palm Rotation", 12, 112, 312, 18, 9, T.amber)
+    label(kc, "Cooldown UI auto-detection is attempted; fallback seconds apply when no reliable timer is visible.", 12, 134, 312, 28, 8, T.muted)
+    label(kc, "Escape: validated four-corner route + cast-relative cooldown lockout.", 12, 164, 312, 25, 8, T.muted)
+
+    local ka = card("Kurama", 1, 212, 336, 106)
+    label(ka, "Aerial skill burst | E -> R -> F", 12, 7, 245, 20, 11, T.text, true)
+    S.kuramaAerialSkillsToggleSet = toggle(ka, 282, 6, function(v)
+        S.kuramaAerialSkillsEnabled = v
+        addLog("KURAMA AERIAL SKILLS = " .. tostring(v))
+    end, S.kuramaAerialSkillsEnabled)
+    label(ka, "Height", 12, 38, 42, 22, 9, T.muted)
+    field(ka, 54, 35, 68, "studs", tostring(S.kuramaAerialHeight), function(v)
+        S.kuramaAerialHeight = math.max(50, math.min(400, tonumber(v) or 150))
+        addLog("KURAMA aerial height set to " .. tostring(S.kuramaAerialHeight) .. " studs")
+    end)
+    label(ka, "Offset", 128, 38, 48, 22, 9, T.muted)
+    field(ka, 176, 35, 66, "studs", tostring(S.kuramaAerialOffset), function(v)
+        S.kuramaAerialOffset = math.max(50, math.min(400, tonumber(v) or 150))
+        addLog("KURAMA aerial horizontal offset set to " .. tostring(S.kuramaAerialOffset) .. " studs")
+    end)
+    label(ka, "Gap", 248, 38, 32, 22, 9, T.muted)
+    field(ka, 280, 35, 44, "sec", tostring(S.kuramaAerialKeyGap), function(v)
+        S.kuramaAerialKeyGap = math.max(0.08, math.min(1.5, tonumber(v) or 0.80))
+        addLog("KURAMA aerial key gap set to " .. tostring(S.kuramaAerialKeyGap) .. "s")
+    end)
+    button(ka, "Test E/R/F", 12, 70, 100, 27, function()
+        if S.kuramaAuto or S.kuramaBusy or S.kuramaMasterEnabled then
+            addLog("KURAMA AERIAL TEST: stop Unified Auto Boss Farm before running a manual test")
+            return
+        end
+        local testBoss = findKuramaBoss()
+        if not testBoss then
+            addLog("KURAMA AERIAL TEST: no live Kurama found")
+            return
+        end
+        task.spawn(function() kuramaAerialSkillBurst(testBoss, false) end)
+    end, true)
+    label(ka, "NE: E  ->  W: R  ->  SE: F; each position aims down.", 122, 73, 202, 24, 8, T.muted)
+
+    local kj = card("Kurama", 1, 326, 336, 88)
+    label(kj, "Manual controls / diagnostics", 12, 6, 200, 18, 10, T.text, true)
+    button(kj, "Scan join", 12, 29, 72, 27, scanWorldBossJoin, true)
+    button(kj, "Join once", 90, 29, 72, 27, function()
+        S.kuramaJoinEquipSent = false
+        local ok, joined = pcall(runWorldBossJoinAttempt)
+        if not ok then addLog("KURAMA JOIN ONCE ERROR: " .. tostring(joined)) end
+    end)
+    button(kj, "Scan powers", 168, 29, 88, 27, inspectEquippedSpecialPowers)
+    button(kj, "Reset stats", 262, 29, 62, 27, kuramaStatsReset)
+
+    local ks = card("Kurama", 1, 420, 336, 150)
+    label(ks, "Farming statistics | this execution session", 12, 6, 300, 18, 10, T.text, true)
+    S.kuramaStatsLabels.kills = label(ks, "Kills: 0", 12, 29, 150, 15, 9, T.text)
+    S.kuramaStatsLabels.damage = label(ks, "Boss damage: 0", 174, 29, 150, 15, 9, T.text)
+    S.kuramaStatsLabels.avgDamage = label(ks, "Avg damage/cast: 0", 12, 49, 150, 15, 9, T.text)
+    S.kuramaStatsLabels.casts = label(ks, "Casts: 0 | hit 0 | miss 0", 174, 49, 150, 15, 8, T.text)
+    S.kuramaStatsLabels.hitRate = label(ks, "Hit confirmation: 0.0%", 12, 69, 150, 15, 9, T.text)
+    S.kuramaStatsLabels.avgTime = label(ks, "Avg boss time: 0m 00s", 174, 69, 150, 15, 9, T.text)
+    S.kuramaStatsLabels.hpLost = label(ks, "Player HP lost: 0", 12, 89, 312, 15, 9, T.text)
+    S.kuramaStatsLabels.runtime = label(ks, "Session: 0m 00s", 12, 109, 150, 15, 9, T.text)
+    S.kuramaStatsLabels.state = label(ks, "Controller: OFF", 174, 109, 150, 15, 9, T.amber)
+    S.kuramaStatsLabels.avgAttempt = label(ks, "Avg damage/attempt: 0", 12, 129, 150, 15, 9, T.text)
+    S.kuramaStatsLabels.lastRound = label(ks, "Last round damage: 0", 174, 129, 150, 15, 9, T.text)
+    kuramaStatsUpdateUI()
+
+    button(pages.Kurama, "Cooldown scan", 1, 578, 105, 27, function() scanPalmRotationCooldownUI(true) end, true)
+    button(pages.Kurama, "Inspect powers", 112, 578, 105, 27, inspectEquippedSpecialPowers)
+    button(pages.Kurama, "Reset metrics", 223, 578, 112, 27, kuramaStatsReset)
+
+    task.spawn(function()
+        while true do
+            kuramaStatsUpdateUI()
+            task.wait(1)
+        end
+    end)
+    -- ============ END KURAMA TAB ============
+
+    -- ============ DIMENSION 2 BROLY SCOUT TAB ============
+    local dc = card("Broly", 1, 2, 336, 128)
+    label(dc, "Dimension 2 | Broly boss reconnaissance", 12, 7, 310, 20, 11, T.text, true)
+    label(dc, "Diagnostics only. No auto-join, teleport, equip, or attack.", 12, 29, 312, 18, 8, T.amber)
+    button(dc, "Scan Broly", 12, 54, 96, 30, BROLY.scanBoss, true)
+    button(dc, "Scan prompts", 116, 54, 96, 30, BROLY.scanInteractions, true)
+    button(dc, "Scan powers", 220, 54, 104, 30, inspectEquippedSpecialPowers)
+    label(dc, "Run these while standing in Dimension 2, preferably near the boss.", 12, 92, 312, 22, 8, T.muted)
+
+    local dh = card("Broly", 1, 136, 336, 110)
+    label(dh, "Incoming damage sample", 12, 7, 240, 20, 11, T.text, true)
+    button(dh, "Record player HP 10s", 12, 36, 150, 30, BROLY.samplePlayerHP, true)
+    label(dh, "Press while the Broly fight is active to measure how quickly it damages you.",
+        12, 75, 312, 27, 8, T.muted)
+
+    local di = card("Broly", 1, 254, 336, 104)
+    label(di, "What I need from the scan", 12, 7, 240, 18, 10, T.text, true)
+    label(di, "Boss model path, root part, HP source, join prompt, attack range, and player HP loss.",
+        12, 30, 312, 34, 9, T.muted)
+    label(di, "Copy the Logs tab after all three scans finish.", 12, 72, 312, 18, 9, T.amber)
+
+    local bt = card("Broly", 1, 370, 336, 196)
+    label(bt, "Overhead follow | repeat E -> R -> F", 12, 7, 270, 20, 11, T.text, true)
+    button(bt, "Start E/R/F", 12, 34, 102, 30, BROLY.startLoop, true)
+    button(bt, "Palm Rotation X", 120, 34, 116, 30, BROLY.requestPalm)
+    button(bt, "Stop loop", 242, 34, 82, 30, BROLY.stopLoop)
+    label(bt, "Height", 12, 75, 64, 14, 8, T.muted)
+    field(bt, 12, 90, 66, "studs", tostring(S.brolyAerialHeight), function(v)
+        S.brolyAerialHeight = math.max(25, math.min(150, tonumber(v) or 50))
+    end)
+    label(bt, "Key gap", 88, 75, 64, 14, 8, T.muted)
+    field(bt, 88, 90, 66, "sec", tostring(S.brolyAerialKeyGap), function(v)
+        S.brolyAerialKeyGap = math.max(0.25, math.min(1.5, tonumber(v) or 0.45))
+    end)
+    label(bt, "Stop HP %", 164, 75, 64, 14, 8, T.muted)
+    field(bt, 164, 90, 66, "percent", tostring(S.brolyStopHPPercent), function(v)
+        S.brolyStopHPPercent = math.max(35, math.min(90, tonumber(v) or 70))
+    end)
+    label(bt, "X cooldown", 240, 75, 78, 14, 8, T.muted)
+    field(bt, 240, 90, 78, "sec", tostring(S.brolyPalmCooldown), function(v)
+        S.brolyPalmCooldown = math.max(8, math.min(60, tonumber(v) or 12))
+    end)
+    label(bt, "Palm X briefly approaches Broli, casts, then returns overhead.", 12, 127, 312, 18, 8, T.muted)
+    label(bt, "Queued X runs after the current E/R/F cycle. Stop or HP cutoff cancels it.", 12, 149, 312, 18, 8, T.amber)
+    -- ============ END DIMENSION 2 BROLY SCOUT TAB ============
+
+    -- ============ OPTIMIZE TAB ============
+    local oc = card("Optimize", 1, 2, 336, 154)
+    label(oc, "Low-graphics FPS optimizer", 12, 7, 240, 22, 12, T.text, true)
+    S.gfxToggleSet = toggle(oc, 282, 7, function(v)
+        setGraphicsOptimization(v)
+    end, false)
+    S.gfxStatusLabel = label(oc, "Off | original local visuals preserved", 12, 37, 312, 18, 9, T.amber)
+    S.gfxFPSLabel = label(oc, "Client FPS: measuring...", 12, 59, 312, 18, 10, T.text, true)
+    button(oc, "Restore visuals", 12, 88, 145, 30, function()
+        setGraphicsOptimization(false)
+        if S.gfxToggleSet then S.gfxToggleSet(false) end
+    end, true)
+    button(oc, "Reapply preset", 168, 88, 156, 30, function()
+        if GFX.active then
+            gfxRestore(false)
+        end
+        setGraphicsOptimization(true)
+        if S.gfxToggleSet then S.gfxToggleSet(true) end
+    end)
+
+    local on = card("Optimize", 1, 164, 336, 118)
+    label(on, "What it changes", 12, 7, 150, 18, 10, T.text, true)
+    label(on, "Hides textures; simplifies materials and meshes; disables shadows, particles, trails, lights and post effects.",
+        12, 29, 312, 34, 9, T.muted)
+    label(on, "What it does NOT change", 12, 67, 180, 18, 10, T.text, true)
+    label(on, "No part deletion, collision edits, hitbox edits, prompt/UI removal, or server-side changes.",
+        12, 88, 312, 24, 9, T.muted)
+
+    local fpsFrames, fpsElapsed = 0, 0
+    local fpsConnection = realRun.RenderStepped:Connect(function(dt)
+        fpsFrames = fpsFrames + 1
+        fpsElapsed = fpsElapsed + dt
+        if fpsElapsed >= 1 then
+            local fps = math.floor((fpsFrames / math.max(fpsElapsed, 0.001)) + 0.5)
+            if S.gfxFPSLabel and S.gfxFPSLabel.Parent then
+                S.gfxFPSLabel.Text = string.format("Client FPS: %d | Optimizer: %s", fps,
+                    GFX.active and "ON" or "OFF")
+            end
+            fpsFrames, fpsElapsed = 0, 0
+        end
+    end)
+    CONNS[#CONNS + 1] = fpsConnection
+    -- ============ END OPTIMIZE TAB ============
+
+    local e = card("ESP", 1, 2, 336, 90)
+    label(e, "Object ESP (20 closest)", 12, 8, 200, 24, 13, T.text, true)
+    toggle(e, 282, 8, function(v) S.espOn = v end)
+    field(e, 12, 48, 200, "name filter", "", function(v) S.espName = v end)
+    field(e, 220, 48, 104, "max dist", "1500", function(v)
+        S.espDist = tonumber(v) or 1500
+    end)
+
+    button(pages.Logs, "Copy", 1, 2, 62, 28, function()
+        if setclipboard then setclipboard(table.concat(S.log, "\n")) end
+    end, true)
+    button(pages.Logs, "Clear", 69, 2, 62, 28, function() S.log = {} end)
+    button(pages.Logs, "Stats", 137, 2, 62, 28, function()
+        for stat, v in pairs(readStatsCached()) do addLog(stat .. "=" .. fmt(v)) end
+    end)
+    button(pages.Logs, "Pads", 205, 2, 62, 28, function()
+        for _, stat in ipairs(STAT_NAMES) do
+            for _, p in ipairs(getPads(stat)) do
+                local inf = padInfo(p)
+                addLog(string.format("%s [%s x%s] %s", stat, tostring(inf.area), tostring(inf.mult), tostring(p.Position)))
+            end
+        end
+    end)
+    button(pages.Logs, "Sword", 273, 2, 64, 28, function()
+        local d = getPlayerData()
+        addLog("Sword=" .. tostring(d and d.Sword))
+        local best = bestOwnedSword()
+        addLog("best=" .. (best and (best.name .. " x" .. fmt(best.mult)) or "nil"))
+        equipBestSword(true)
+    end)
+    S.logBox = make("TextBox", {Position = UDim2.new(0, 1, 0, 36), Size = UDim2.new(0, 336, 0, 230),
+        BackgroundColor3 = T.side, TextColor3 = T.amber, Font = Enum.Font.Code, TextSize = 9,
+        Text = "", TextWrapped = false, MultiLine = true, TextEditable = false,
+        ClearTextOnFocus = false, ClipsDescendants = true,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Bottom}, pages.Logs)
+    round(S.logBox)
+    S.logBox:GetPropertyChangedSignal("Text"):Connect(function()
+        local from = math.max(1, #S.log - 20)
+        local lines = {}
+        for i = from, #S.log do lines[#lines + 1] = " " .. S.log[i]:sub(1, 58) end
+        local short = table.concat(lines, "\n")
+        if S.logBox.Text ~= short then S.logBox.Text = short end
+    end)
+
+    show("Home")
+end
+
+buildUI()
+addLog("v54 ready - Dimension 2 Broli overhead E/R/F; manual Palm Rotation X approach/cast/return; 70% default HP stop; manual start/stop; other systems preserved")

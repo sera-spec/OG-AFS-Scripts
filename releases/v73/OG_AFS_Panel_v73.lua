@@ -3918,7 +3918,7 @@ local function startBrolyAoETrace()
                     local anchored = tostring(object.Anchored)
                     local rootDistance = playerRoot and (position - playerRoot.Position).Magnitude or nil
 
-                    local nearestBodyName, nearestBodyCenter, minSphereGap, sphereRadius
+                    local nearestBodyName, nearestBodyCenter, minSphereGap, minSphereGapPartName, sphereRadius
                     local x, y, z = size.X, size.Y, size.Z
                     local uniformSize = math.abs(x-y) <= 0.05 and math.abs(y-z) <= 0.05
                     if kind == "BALL" and shapeName == "Ball" and uniformSize then
@@ -3937,9 +3937,7 @@ local function startBrolyAoETrace()
                                 local gap = boxDistance - sphereRadius
                                 if minSphereGap == nil or gap < minSphereGap then
                                     minSphereGap = gap
-                                    if gap < 0 or not nearestBodyName then
-                                        nearestBodyName = bodyPart.Name
-                                    end
+                                    minSphereGapPartName = bodyPart.Name
                                 end
                             end
                         end
@@ -3958,6 +3956,7 @@ local function startBrolyAoETrace()
                         nearestBodyCenter = nearestBodyCenter,
                         sphereRadius = sphereRadius,
                         minSphereGap = minSphereGap,
+                        minSphereGapPartName = minSphereGapPartName,
                         canTouch = canTouch,
                         canCollide = canCollide,
                         transparency = transparency,
@@ -3986,8 +3985,9 @@ local function startBrolyAoETrace()
             and string.format("%.1f", snapshot.nearestBodyCenter) or "n/a"
         local sphereText = "sphereRadius=n/a | sphereBoxGap=n/a"
         if snapshot.sphereRadius then
-            sphereText = string.format("sphereRadius=%.1f | minSphereBoxGap=%+.1f",
-                snapshot.sphereRadius, snapshot.minSphereGap or 0)
+            sphereText = string.format("sphereRadius=%.1f | minSphereBoxGap=%+.1f@%s",
+                snapshot.sphereRadius, snapshot.minSphereGap or 0,
+                tostring(snapshot.minSphereGapPartName or "unknown"))
         end
         return string.format(
             "BROLY AOE GEOMETRY: %s/%s | state=%s | class=%s | shape=%s | size=%s | rootCenterDist=%s | nearestBody=%s@%s | %s | CanTouch=%s | CanCollide=%s | Transparency=%s | Anchored=%s | pos=%s",

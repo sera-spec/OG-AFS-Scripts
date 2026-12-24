@@ -3698,7 +3698,6 @@ local function startBrolyAoETrace()
         local damageSequence = trace.damageEvents
         task.spawn(function()
             task.wait(3.05)
-            if trace.finished then return end
             local rows = {}
             for _, event in ipairs(trace.effectEvents) do
                 if event.t >= damageMarkerAt - 3 and event.t <= damageMarkerAt + 3 then

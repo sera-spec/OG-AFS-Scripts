@@ -35,7 +35,7 @@ The old Broly model/interaction/arena-geometry reconnaissance, deep AoE trace, d
 3. Use the four navigation tabs. The default panel opens on Kurama.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/8edeee23f8c3450518b0c9f1e1aeab4e699456b1/loader_v120.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/82f60b291abdfee965b2bf16ae3873451aba1a05/loader_v120.lua"))()
 ```
 
 The default `loader.lua` also points to V120 Palm Damage Reset. To use V119 without Palm X in Damage Reset, run the pinned [V119 loader](loader_v119.lua).

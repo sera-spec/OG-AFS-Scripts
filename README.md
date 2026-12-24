@@ -2,6 +2,22 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
+## Independent Demon reconnaissance
+
+The Demon project starts from a separate, standalone diagnostic source. It does not import the Broly panel or any previous combat controller. **Demon Recon v1 is read-only:** it inventories Demon/BossArena Humanoid models, arena/spawn/join objects, named geometry, prompts, remotes, attributes, animation tracks, and 30 seconds of live player/boss telemetry. It does not move the player, freeze the boss, activate prompts, fire remotes, or use combat skills.
+
+- Source: [OG AFS Demon Recon v1](demon/recon/v1/OG_AFS_Demon_Recon_v1.lua)
+- Pinned loader: [Demon Recon loader v1](demon/recon/loader_v1.lua)
+
+Run the standalone diagnostic:
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/8752009bfd8eb58a5ea47fd2f0d8e4194a0dc891/demon/recon/loader_v1.lua"))()
+```
+
+Press **FULL SCAN** first. Keep the Demon present and press **WATCH 30S** to capture movement and health telemetry. Then press **COPY REPORT** and send the output back for analysis.
+
+
 ## Current release: V123 Stationary Launch Offset Fix
 
 **V123 contains four tabs: Kurama, Broly, Fruits, and Logs.** It retains V122's stationary launch and removes the incorrect 180-stud BossSpawn offset cap that blocked valid PlayerSpawn positions.

@@ -5542,8 +5542,12 @@ local function runBrolyJoinAttempt()
         addLog("BROLY JOIN UNCONFIRMED: "..tostring(confirmSource))
         return finish(false,confirmSource)
     end
-    addLog("BROLY JOIN CONFIRMED: "..tostring(confirmSource))
-    return finish(true,"native ClickBox prompt confirmed")
+    if not isPlayerAtBossArenaSpawn() then
+        addLog("BROLY JOIN UNCONFIRMED: character moved, but PlayerSpawn proximity could not be verified")
+        return finish(false,"PlayerSpawn verification failed after interaction")
+    end
+    addLog("BROLY JOIN CONFIRMED: "..tostring(confirmSource).." | PlayerSpawn proximity verified")
+    return finish(true,"native ClickBox prompt + PlayerSpawn verified")
 end
 
 local function stopBrolyLoop(reason)

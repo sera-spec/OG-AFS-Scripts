@@ -4,7 +4,7 @@ Loads one immutable, standalone source revision.
 This loader does not invoke remotes or perform combat/movement actions.
 ]]
 
-local SOURCE_URL = "https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/a6a36ec63b13a2e8c627df3fd534a6b6c9217ef9/demon/recon/v1/OG_AFS_Demon_Recon_v1.lua"
+local SOURCE_URL = "https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/4e4379a6113704193573af5e3c5f3d37f341be54/demon/recon/v1/OG_AFS_Demon_Recon_v1.lua"
 
 local ok, source = pcall(function()
     return game:HttpGet(SOURCE_URL)

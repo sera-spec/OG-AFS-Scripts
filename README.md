@@ -2,9 +2,11 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v66
+## Current release: v67
 
-Source: [OG AFS Panel v66](releases/v66/OG_AFS_Panel_v66.lua)
+Source: [OG AFS Panel v67](releases/v67/OG_AFS_Panel_v67.lua)
+
+v67 adds an always-visible `v67` label beside the panel title, updates the ScreenGui name, and prints `v67 ready` in the Logs tab. The v66 Broli AoE diagnostics are retained unchanged.
 
 v66 narrows the Broli AoE diagnostic trace to the exact `Workspace.MouseIgnore.HitPart` object, based on the v65 test logs.
 
@@ -36,9 +38,11 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scri
 
 The loader pins the script to immutable source commit:
 
-`328bbd336b71ae5e37462011f3833dba488d4a06`
+`0b25a4fdcd38db6cb6dde3712bd3b340c9bdd39f`
 
 ## Previous releases
+
+- [OG AFS Panel v66](releases/v66/OG_AFS_Panel_v66.lua)
 
 - [OG AFS Panel v65](releases/v65/OG_AFS_Panel_v65.lua)
 - [OG AFS Panel v64](releases/v64/OG_AFS_Panel_v64.lua)

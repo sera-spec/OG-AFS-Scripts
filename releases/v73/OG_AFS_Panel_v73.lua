@@ -3984,10 +3984,12 @@ local function startBrolyAoETrace()
         local nearestCenter = snapshot.nearestBodyCenter
             and string.format("%.1f", snapshot.nearestBodyCenter) or "n/a"
         local sphereText = "sphereRadius=n/a | sphereBoxGap=n/a"
-        if snapshot.sphereRadius then
+        if snapshot.sphereRadius and snapshot.minSphereGap ~= nil then
             sphereText = string.format("sphereRadius=%.1f | minSphereBoxGap=%+.1f@%s",
-                snapshot.sphereRadius, snapshot.minSphereGap or 0,
+                snapshot.sphereRadius, snapshot.minSphereGap,
                 tostring(snapshot.minSphereGapPartName or "unknown"))
+        elseif snapshot.sphereRadius then
+            sphereText = string.format("sphereRadius=%.1f | minSphereBoxGap=n/a", snapshot.sphereRadius)
         end
         return string.format(
             "BROLY AOE GEOMETRY: %s/%s | state=%s | class=%s | shape=%s | size=%s | rootCenterDist=%s | nearestBody=%s@%s | %s | CanTouch=%s | CanCollide=%s | Transparency=%s | Anchored=%s | pos=%s",

@@ -55,12 +55,12 @@ V87 should pass the previous v86 failure point and log `BROLY AUTO CONTROLLER FI
 Use the version-specific pinned loader:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/a01a336a4cd95c5bc9a8196aff3948a92086230b/loader_v98.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/c7f7879d702db25b36ff7b5cf3a7a726a59c730d/loader_v98.lua"))()
 ```
 
 The V98 loader uses immutable source commit:
 
-b30a4ce8fa39e08c5479ba7953e4d4e25e36bb7cc
+fffb4a514b2e5337087fc17e45af399f56b8776c
 
 The default `loader.lua` also points to v98. Use `loader_v98.lua` to avoid stale executor caches.
 

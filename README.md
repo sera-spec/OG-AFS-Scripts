@@ -38,7 +38,7 @@ The death-reset step is best-effort. It depends on the client-side position chan
 6. If the character stays alive beside Broli, the server did not complete the reset. Stop the controller and inspect the logs rather than letting it run indefinitely.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/55f3452184fae59f5eeb890d87fdaf9bca510afc/loader_v101.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/256a4f29ce4be529d361b3a2aa8e78ef895a1425/loader_v101.lua"))()
 ```
 
 ### Pinned V101 loader

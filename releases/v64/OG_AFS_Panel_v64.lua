@@ -6578,7 +6578,14 @@ local function shutdown()
         pcall(brolyRestore.restore)
     end
     local aoeTrace = S.brolyAoETrace
-    if aoeTrace then finishBrolyAoETrace(aoeTrace, "panel shutdown") end
+    S.brolyAoETrace = nil
+    if aoeTrace then
+        aoeTrace.active = false
+        for _, connection in ipairs(aoeTrace.connections or {}) do
+            pcall(function() connection:Disconnect() end)
+        end
+        aoeTrace.connections = {}
+    end
     local localFreeze = S.brolyLocalFreeze
     S.brolyLocalFreeze = nil
     if localFreeze then
@@ -8197,7 +8204,7 @@ local function buildUI()
     -- ============ END KURAMA TAB ============
 
     -- ============ DIMENSION 2 BROLY SCOUT TAB ============
-    local dc = card("Broly", 1, 2, 336, 148)
+    local dc = card("Broly", 1, 2, 336, 140)
     label(dc, "Dimension 2 | Broly boss reconnaissance", 12, 7, 310, 20, 11, T.text, true)
     label(dc, "Diagnostics only. No auto-join, teleport, equip, or attack.", 12, 29, 312, 18, 8, T.amber)
     button(dc, "Scan Broly", 12, 54, 96, 30, BROLY.scanBoss, true)

@@ -2716,6 +2716,7 @@ local function startBrolyLoop()
         end
 
         local runOK, runError = pcall(function()
+            if not loopIsCurrent() then return end
             humanoid.AutoRotate = false
             playerRoot.Anchored = true
 

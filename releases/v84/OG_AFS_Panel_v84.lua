@@ -3,9 +3,6 @@
 -- The avatar stays upright; the old downward-facing anchored/AlignPosition hold is removed.
 -- Kurama tab has a separate Broly Auto Farm toggle that waits for an active Dimension 2 Broli.
 -- Broly tab is reduced to scan/start/stop and fixed-target information.
--- Broly auto farm: E/R/F only, fixed arena center, default 250 studs above base plane.
--- Unanchored AlignPosition/AlignOrientation hold replaces the previous anchored CFrame loop.
--- Stop Farm removes constraints and restores original local AutoRotate/Anchored values.
 -- v82 raises the Physics Lift target from 10 to 20 studs; the 5-second gravity-compensation hold is unchanged.
 -- The impulse launch is recalculated for 20 studs; the 0.8-second apex-detection window and hold mechanics remain unchanged.
 -- The hold aborts safely if the character, force, anchoring state, or position becomes invalid.
@@ -5520,6 +5517,12 @@ local function startBrolyLoop()
     local posOK,posErr=pcall(function()
         root.CFrame=upright
         humanoid.AutoRotate=false
+        pcall(function()
+            if humanoid:GetState()==Enum.HumanoidStateType.FallingDown then
+                humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+                addLog("BROLY AUTO FARM POSTURE: requested GettingUp after previous FallingDown state")
+            end
+        end)
     end)
     if not posOK then stopBrolyLoop("arena centering failed: "..tostring(posErr)); return false end
     task.wait(0.12)

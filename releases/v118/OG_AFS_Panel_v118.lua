@@ -3162,7 +3162,7 @@ local function setBrolyAutoEnabled(enabled)
     S.brolyArenaLastWaitLogAt=0
     addLog("BROLY V118 AUTO FARM ON: mode="
         ..(S.brolyFarmMode == "NORMAL" and "NORMAL (E/R/F + grounded Palm X; no intentional death reset)"
-            or "200 DAMAGE + DEATH RESET (Palm X enabled)")
+            or "200 DAMAGE + DEATH RESET (overhead E/R/F only; Palm X disabled)")
         .." -> Dimension 2 -> native join -> overhead E/R/F -> auto rejoin after death/defeat")
     addLog("BROLY JOIN: prefers Workspace.BossArena.ClickBox.Prompt; slot 5 is equipped before each run")
     addLog("BROLY AUTO CONTROLLER: scheduling worker generation "..tostring(generation))

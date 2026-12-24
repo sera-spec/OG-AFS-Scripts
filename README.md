@@ -2,17 +2,17 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v80
+## Current release: v81
 
-Source: [OG AFS Panel v80](releases/v80/OG_AFS_Panel_v80.lua)
+Source: [OG AFS Panel v81](releases/v81/OG_AFS_Panel_v81.lua)
 
-v80 extends the v79 Physics Lift test by increasing the gravity-compensation hold from 0.8 to **3 seconds**. The launch impulse, approximately 10-stud target rise, and apex-detection window remain unchanged.
+v81 extends the v80 Physics Lift test by increasing the gravity-compensation hold from 3 to **5 seconds**. The launch impulse, approximately 10-stud target rise, and apex-detection window remain unchanged.
 
 The Physics Lift test:
 - Requires a living character with an unanchored HumanoidRootPart and a finite assembly mass.
 - Applies one mass-scaled upward impulse calculated for an approximately 10-stud ballistic rise.
 - Requires observable upward movement before accepting the apex, then cancels residual vertical velocity with a small counter-impulse.
-- Creates a temporary world-relative VectorForce at the assembly center of mass to counter gravity for up to 3 seconds.
+- Creates a temporary world-relative VectorForce at the assembly center of mass to counter gravity for up to 5 seconds.
 - Ends the hold early if the character, Humanoid, root, force, or attachment is removed or replaced; if the root becomes anchored; or if drift from the hold position exceeds 3 studs.
 - Keeps the character unanchored and does not set AssemblyLinearVelocity, WalkSpeed, JumpPower, JumpHeight, or AutoRotate.
 - Removes the temporary VectorForce and Attachment on completion, manual stop, early abort, or script shutdown.
@@ -20,13 +20,13 @@ The Physics Lift test:
 
 Roblox documents ApplyImpulse as an instantaneous assembly impulse and notes that a client-side call has no effect when the assembly is server-owned. VectorForce applies constant force to an assembly; this test uses it briefly to counter gravity near the apex. The second account must verify whether the movement and three-second hold replicate. A local result alone does not prove server acceptance.
 
-### v80 test procedure
+### v81 test procedure
 
-1. Stop any older OG AFS execution and run the v80 loader.
-2. Confirm the panel header and Logs say **v80**.
+1. Stop any older OG AFS execution and run the v81 loader.
+2. Confirm the panel header and Logs say **v81**.
 3. Test in a safe, flat area away from Broly. Have the second account keep your avatar in view.
 4. Press **Physics Lift** exactly once. Do not run Walk, Nudge +6, Up +10, Lift-Hold, E/R/F, Palm, or other movement scripts simultaneously.
-5. Watch whether the second account sees an upward arc followed by a near-stationary hold lasting up to 3 seconds, then a fall after the force is removed.
+5. Watch whether the second account sees an upward arc followed by a near-stationary hold lasting up to 5 seconds, then a fall after the force is removed.
 6. Send the `BROLY PHYSICS LIFT` START, REQUEST, IMPULSE, ASCENT, APEX, HOLD START, HOLD SAMPLE, and RESULT lines. State exactly what the second account saw.
 
 The shared **Stop Test** button ends the active test and removes its temporary force objects. Normal gravity resumes immediately after stopping.
@@ -35,14 +35,14 @@ The shared **Stop Test** button ends the active test and removes its temporary f
 Use the version-specific loader:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v80.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v81.lua"))()
 ```
 
 The loader pins the script to immutable source commit:
 
-cc615088c43d775e59ef48588964abdcea3bd48d
+c56ae6111d4fda774d22d42aad3adce722d0fbef
 
-The default `loader.lua` also points to v80. Use `loader_v80.lua` to avoid stale executor caches.
+The default `loader.lua` also points to v80. Use `loader_v81.lua` to avoid stale executor caches.
 
 ## Previous releases
 

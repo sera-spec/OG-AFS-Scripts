@@ -2,27 +2,28 @@
 
 This repository hosts versioned OG AFS client-side scripts.
 
-## Current release: v56
+## Current release: v57
 
-Source: [OG AFS Panel v56](releases/v56/OG_AFS_Panel_v56.lua)
+Source: [OG AFS Panel v57](releases/v57/OG_AFS_Panel_v57.lua)
 
-v56 updates the Dimension 2 Broli controller:
+v57 adds a read-only **Scan Arena XYZ** action to the Broly tab. Run it while the active Dimension 2 boss arena is loaded. It reports:
 
-- The E -> R -> F loop holds the player at a fixed point 120 studs above the world origin, assumed to be the map center at X=0, Z=0 and base Y=0.
-- The player's facing direction points straight down. The controller no longer reads Broli's position to position the player, so Broli can move independently underneath.
-- The player remains anchored at the fixed point during E/R/F. The position is not adjusted when Broli moves.
-- The **Palm Rotation X** button remains manual. It briefly approaches Broli, sends X, checks displayed boss HP, then returns to the fixed map-center position.
-- The default Palm Rotation minimum cooldown remains 12 seconds and is configurable.
-- There is no Broli HP percentage cutoff. Manual **Stop loop**, player defeat/character change, leaving Dimension 2, missing Broli/root, and input failure remain stop conditions.
-- Existing Kurama and other automation systems are preserved.
+- Static BasePart world bounds under `Workspace.BossArena`, excluding the live Broli rig and character rigs.
+- X/Y/Z min and max, dimensions, and the geometric center.
+- Spawn/floor/platform marker coordinates and sizes.
+- The largest static arena parts.
+- The current player and Broli root coordinates.
 
-The map-center coordinates are currently the world origin `(0, 0, 0)`. If the game map is not centered there, the anchor will need its X/Z coordinates adjusted. A sent key does not prove that the server registered a hit. v56 records boss-health changes for E, R, F, and Palm Rotation X.
+The scanner does not move the player, teleport, attack, or modify the fixed-position controller. The geometric bounds center is only a candidate: the lowest geometry Y is not guaranteed to be the walkable floor. Use the results to choose the correct arena center and vertical anchor before changing the controller.
 
-The loader pins the v56 source to immutable commit SHA:
-`da05acde846c4be94c1fd80819e775e4cd294b81`
+All v56 behavior remains intact: fixed map-center E/R/F position at the current provisional world-origin anchor, manual Palm Rotation X, no HP percentage cutoff, manual stop, and preserved Kurama/other systems.
+
+The loader pins the v57 source to immutable commit SHA:
+`0f77af0331249654ddf741e6cb5d115401c0992c`
 
 ## Previous releases
 
+- [OG AFS Panel v56](releases/v56/OG_AFS_Panel_v56.lua)
 - [OG AFS Panel v55](releases/v55/OG_AFS_Panel_v55.lua)
 - [OG AFS Panel v54](releases/v54/OG_AFS_Panel_v54.lua)
 - [OG AFS Panel v53](releases/v53/OG_AFS_Panel_v53.lua)

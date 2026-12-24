@@ -24,12 +24,12 @@ Select the mode before enabling Auto Farm. The mode buttons are locked while the
 The local movement freeze may be overwritten by server replication. Broli can continue using skills and attacks. Normal mode removes only the script's intentional death approach and 200-damage reset.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/${loaderCommit}/loader_v111.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/89cc020299c162982006c9017c9ad1d9e2040dde/loader_v111.lua"))()
 ```
 
 ### Pinned V111 loader
 
-[loader_v109.lua](loader_v109.lua)
+[loader_v111.lua](loader_v111.lua)
 
 ## v90 verification
 

@@ -2,42 +2,44 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: V117 Physics Hold
+## Current release: V118 Safe-Distance
 
-**V117 contains four tabs: Kurama, Broly, Fruits, and Logs.** It retains the V116 focused feature set and changes Broly's aerial movement so the player is not held overhead by an anchored root and repeated CFrame corrections.
+**V118 contains four tabs: Kurama, Broly, Fruits, and Logs.** It retains the V117 unanchored physics hold and changes Broly's positioning and attack loop to avoid unnecessary close approaches.
 
-- Source: [OG AFS Panel V117 Physics Hold](releases/v117/OG_AFS_Panel_v117.lua)
-- Version loader: [loader_v117.lua](loader_v117.lua)
+- Source: [OG AFS Panel V118 Safe-Distance](releases/v118/OG_AFS_Panel_v118.lua)
+- Version loader: [loader_v118.lua](loader_v118.lua)
+- Previous physics build: [OG AFS Panel V117 Physics Hold](releases/v117/OG_AFS_Panel_v117.lua)
 - Previous focused build: [OG AFS Panel V116 Focused](releases/v116/OG_AFS_Panel_v116.lua)
-- Earlier focused build: [OG AFS Panel V115 Lite](releases/v115/OG_AFS_Panel_v115.lua)
-- Previous full-panel build: [OG AFS Panel V114](releases/v114/OG_AFS_Panel_v114.lua)
 
 ### Included features
 
 - **Kurama:** unified join/fight/repeat controller, Palm Rotation, aerial E/R/F burst, cooldown detection, session metrics, and join/power scans.
-- **Broly:** Auto Farm, 200 Damage + Reset and Normal modes, automatic join/rejoin, Palm X, overhead E/R/F, active boss movement freeze, compact boss-status scan, and player HP/damage logs.
-- **Broly movement change:** uses Humanoid MoveTo for launch-point positioning, ApplyImpulse for ascent, and an unanchored VectorForce feedback hold for the overhead phase. Palm temporarily suspends the hold force and uses it to recover to the overhead point.
+- **Broly:** Auto Farm, 200 Damage + Reset and Normal modes, automatic join/rejoin, overhead E/R/F, Palm X in Normal mode, compact boss-status scan, and player HP/damage logs.
+- **Broly Safe-Distance changes:** launch-point clearance is at least 150 horizontal studs from live Broli and never closer than the player's initial live-boss distance. Launch positioning uses Humanoid MoveTo. The client-only Broli anchoring/freeze is disabled because it cannot suppress server-side attacks. The overhead hold remains unanchored and uses ApplyImpulse plus VectorForce.
+- **Damage Reset mode:** sends overhead E/R/F only until 200 confirmed boss damage, then performs the existing grounded Humanoid death-reset approach. Palm X is disabled in this mode to avoid dropping the player into close range during the overhead damage phase.
+- **Normal mode:** retains the grounded Palm X approach. The unanchored physics hold is re-enabled to recover overhead afterward, with stronger horizontal recovery and additional horizontal-force telemetry.
 - **Fruits:** automatic collection, one-time collection, nearest-fruit teleport, scan, interval, and maximum-distance settings.
 - **Logs:** session output, copy and clear controls, and quick Kurama/Broly/Fruit/join scans.
 
 The old Broly model/interaction/arena-geometry reconnaissance, deep AoE trace, damage-surface inventory, and standalone local-freeze, idle-hold, replication, nudge, and vertical-lift experiments remain removed. Training, quests, cases, dimension travel, ESP, graphics optimizer, and spawned-mob grinder systems are not included. Fruit collection pauses while Kurama or Broly automation owns character movement.
 
-**Physics limitation:** This build keeps the character unanchored during the overhead hold and uses a physical force rather than a fixed anchored CFrame. Roblox normally gives clients network ownership of nearby unanchored character physics, but a game server can still override or validate movement. This does not guarantee immunity from Broly damage or prove the server accepted every position update. Test in-game and inspect the V117 physics-hold logs.
+**Physics limitation:** An unanchored VectorForce keeps the character in the normal physics simulation path, but it cannot guarantee immunity from server-side attacks or guarantee that the game accepts every client physics update. V118 has static source and loader verification only; it has not been runtime-tested in Roblox.
 
-### Run V117 Physics Hold
+### Run V118 Safe-Distance
 
 1. Stop any older OG AFS execution.
-2. Run the pinned V117 loader below.
+2. Run the pinned V118 loader below.
 3. Use the four navigation tabs. The default panel opens on Kurama.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/cc15c32ae8ed6f75864cedd05ca1222f871c64f8/loader_v117.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/c4397bc07519489bf7af28fe6d0ce61be05cb46d/loader_v118.lua"))()
 ```
 
-The default `loader.lua` also points to V117 Physics Hold. To use the previous focused build, run the pinned [V116 loader](loader_v116.lua). To use the previous full panel, run the pinned [V114 loader](loader_v114.lua).
+The default `loader.lua` also points to V118 Safe-Distance. To use the previous physics-hold build, run the pinned [V117 loader](loader_v117.lua).
 
 ## Previous releases
 
+- [OG AFS Panel V117 Physics Hold](releases/v117/OG_AFS_Panel_v117.lua)
 - [OG AFS Panel V116 Focused](releases/v116/OG_AFS_Panel_v116.lua)
 - [OG AFS Panel V115 Lite](releases/v115/OG_AFS_Panel_v115.lua)
 - [OG AFS Panel V114](releases/v114/OG_AFS_Panel_v114.lua)

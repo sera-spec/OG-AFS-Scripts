@@ -2,46 +2,46 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v77
+## Current release: v78
 
-Source: [OG AFS Panel v77](releases/v77/OG_AFS_Panel_v77.lua)
+Source: [OG AFS Panel v78](releases/v78/OG_AFS_Panel_v78.lua)
 
-v77 retains the passive normal-movement test and horizontal **Nudge +6** test, and adds **Up +10**, a one-shot 10-stud vertical CFrame request.
+v78 retains the passive walk test, horizontal Nudge +6, and one-shot Up +10 probes. It adds **Lift-Hold**, a short unanchored 10-stud vertical lift with incremental CFrame corrections.
 
-The vertical probe:
+The Lift-Hold test:
 - Requires a living character with an unanchored HumanoidRootPart.
-- Requests one 10-stud upward displacement while preserving the current orientation.
-- Does not anchor the root or set velocity, WalkSpeed, JumpPower, JumpHeight, or AutoRotate.
-- Does not invoke remotes or alter server-side scripts.
-- Observes the local character for 3 seconds while normal gravity and physics continue.
-- Logs local vertical rise, target error, displacement, velocity, and any anchoring-state change.
+- Requests one initial 10-stud upward displacement.
+- For up to 1.5 seconds, checks position about every 0.025 seconds and applies an upward CFrame correction when the character falls more than 0.35 studs below the target.
+- Caps each correction at 5 studs and records correction count, maximum correction, vertical rise, target error, and vertical velocity.
+- Does not anchor the character or write assembly velocity, WalkSpeed, JumpPower, JumpHeight, or AutoRotate.
+- Does not invoke remotes or change server-side scripts.
 
-**A locally stable or moved position does not prove server acceptance.** Use the second account's live view to verify whether it sees the upward movement. The character may begin falling again under normal gravity during the 3-second observation, so look for the initial upward step rather than expecting the avatar to hover.
+**This is a short replication diagnostic, not a damage-evasion guarantee.** The second account must verify whether it sees the initial lift and each correction. Local position samples alone cannot prove server acceptance. Normal gravity remains active, so the character may visibly bob or fall between corrections, and the test stops after 1.5 seconds.
 
-### v77 test procedure
+### v78 test procedure
 
-1. Stop any older OG AFS execution and run the v77 loader.
-2. Confirm the panel header and Logs say **v77**.
-3. Test in a safe area away from Broly. Have the second account keep your avatar in view.
-4. Press **Up +10** exactly once. Do not press it repeatedly.
-5. Check whether the second account sees one upward movement of approximately 10 studs. It may see the character begin falling afterward.
-6. Send the `BROLY UNANCHORED VERTICAL` log lines and tell me exactly what the second account saw.
+1. Stop any older OG AFS execution and run the v78 loader.
+2. Confirm the panel header and Logs say **v78**.
+3. Test in a safe, flat area away from Broly. Have the second account keep your avatar in view.
+4. Press **Lift-Hold** exactly once. Do not use Walk, Nudge +6, Up +10, E/R/F, Palm, or other movement scripts at the same time.
+5. Watch whether the second account sees the initial 10-stud rise and the smaller upward corrections over the next 1.5 seconds.
+6. Send the `BROLY UNANCHORED LIFT-HOLD` START, REQUEST, IMMEDIATE, CORRECTION, SAMPLE, and RESULT lines, and describe what the second account saw.
 
-Run only one diagnostic at a time. Do not combine Up +10 with Nudge +6, Walk, E/R/F, Palm, or another movement script. The shared Stop button ends the observation; it does not move the character back.
+The shared **Stop Test** button ends the active observation. It does not restore the character to its starting position. Normal gravity continues after the test ends.
 
 ## Execute
 
 Use the version-specific loader:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v77.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v78.lua"))()
 ```
 
 The loader pins the script to immutable source commit:
 
-0fa7059aaf2f4cca78c79d3a13d0ef82bfccd9a7
+613dd23c26a40f8445f0810f23fb9942e45279e6
 
-The default `loader.lua` also points to v77. Use `loader_v77.lua` to avoid stale executor caches.
+The default `loader.lua` also points to v78. Use `loader_v78.lua` to avoid stale executor caches.
 
 ## Previous releases
 

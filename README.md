@@ -2,24 +2,27 @@
 
 This repository hosts versioned OG AFS client-side scripts.
 
-## Current release: v60
+## Current release: v61
 
-Source: [OG AFS Panel v60](releases/v60/OG_AFS_Panel_v60.lua)
+Source: [OG AFS Panel v61](releases/v61/OG_AFS_Panel_v61.lua)
 
-v60 adds two controlled diagnostics for the Dimension 2 Broli encounter:
+v61 adds two stationary, no-skill range tests and corrects the remote inventory:
 
-- **Idle hold test:** moves the player to the same fixed arena anchor and selected height used by E/R/F, anchors the character, sends no skill inputs, and monitors player health for 15 seconds. It restores the original player position and movement state afterward.
-- **Read-only damage/protection scan:** lists client-visible replicated RemoteEvents/RemoteFunctions and relevant ModuleScripts, inspects local character protection-like objects and attributes, and lists direct children of RSPackage.Events.
-- The scan does not invoke or modify remotes. Server Script source and server-side handlers are not visible to this client scan.
-- The v59 automatic health-event monitor remains active for the normal E/R/F loop.
-- Existing arena scanner, E/R/F controller, manual Palm X, Kurama automation, and other systems are retained.
+- **Idle 350:** anchors the player 350 studs horizontally away from Broli's starting root, at the selected vertical offset, and monitors health for 15 seconds without sending E/R/F or Palm X.
+- **Idle 500:** runs the same test at 500 horizontal studs.
+- Both range tests restore the original player position, anchoring state, and AutoRotate setting after completion or manual stop.
+- **Scan damage:** now lists every replicated RemoteEvent and RemoteFunction, regardless of its name, in addition to the previous relevant ModuleScript and local protection-object scan.
+- The scan remains read-only. It does not invoke remotes. Server Script source and server-side handlers are not visible to this client scan.
+- The v60 fixed-anchor idle hold, v59 event-based damage monitor, arena scanner, E/R/F controller, manual Palm X, Kurama automation, and other systems are retained.
 
-The purpose is to determine whether Broli damages the player at the exact E/R/F anchor even when no attacks are being sent, and to identify client-visible game systems that may implement legitimate protection. This release does not claim or implement godmode.
+The tests help distinguish a limited-range boss attack from damage that follows the player across a wider area. A lack of damage at a farther test point would not prove a godmode vulnerability; it would show that distance or position changes the incoming damage.
 
-Loader pins v60 to immutable source commit:
-`f4f3f186e0db70a1cb82486f7e23162efcb5483a`
+Loader pins v61 to immutable source commit:
+`22f2ddf449f84982bc854791560a71797429bf9c`
 
 ## Previous releases
+
+- [OG AFS Panel v60](releases/v60/OG_AFS_Panel_v60.lua)
 
 - [OG AFS Panel v59](releases/v59/OG_AFS_Panel_v59.lua)
 
@@ -43,6 +46,18 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scri
 - Hosting the script remotely does not reduce the amount of Lua code the executor must compile.
 - The repository is public. Never place Roblox session cookies, passwords, access tokens, or other secrets in it.
 
+
+## Execute
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader.lua"))()
+```
+
+## Notes
+
+- The loader checks download, compilation, and runtime errors.
+- Hosting the script remotely does not reduce the amount of Lua code the executor must compile.
+- The repository is public. Never place Roblox session cookies, passwords, access tokens, or other secrets in it.
 
 ## Execute
 

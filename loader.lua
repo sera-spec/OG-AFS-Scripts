@@ -1,7 +1,7 @@
 -- OG AFS pinned loader v88
 -- Loads the immutable v88 source revision.
 
-local SCRIPT_URL = "https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/937ea3bd1180998e2b6160cf7dc4169cc7491c5a/releases/v88/OG_AFS_Panel_v88.lua"
+local SCRIPT_URL = "https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/ce92abd470e8786d6a99548c099ee037190c224e/releases/v88/OG_AFS_Panel_v88.lua"
 
 local ok, source = pcall(function()
     return game:HttpGet(SCRIPT_URL)

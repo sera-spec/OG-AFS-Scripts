@@ -5504,18 +5504,18 @@ local function runBrolyJoinAttemptBody()
     local data=getPlayerData()
     if not data or tostring(data.SpawnDimension)~="Dimension 2" then
         addLog("BROLY JOIN BLOCKED: SpawnDimension="..tostring(data and data.SpawnDimension or "unavailable"))
-        return false,"not in Dimension 2")
+        return false,"not in Dimension 2"
     end
     local character=LP.Character
     local humanoid=getLocalHumanoid()
     local root=hrp()
     if not (character and humanoid and humanoid.Health>0 and root and root.Parent) then
-        return false,"living character/root unavailable")
+        return false,"living character/root unavailable"
     end
     local liveBoss=getBrolyLiveBoss()
     if isPlayerAtBossArenaSpawn() and liveBoss then
         addLog("BROLY JOIN: already at PlayerSpawn with a live Broli")
-        return true,"already inside active arena")
+        return true,"already inside active arena"
     end
 
     local candidates=getWorldBossJoinTargets()
@@ -5539,7 +5539,7 @@ local function runBrolyJoinAttemptBody()
     end
     if not candidate or not candidate.part or not candidate.part.Parent then
         addLog("BROLY JOIN WAIT: Workspace.BossArena.ClickBox.Prompt was not found")
-        return false,"native join prompt unavailable")
+        return false,"native join prompt unavailable"
     end
 
     local part,prompt=candidate.part,candidate.prompt
@@ -5555,7 +5555,7 @@ local function runBrolyJoinAttemptBody()
     end)
     if not moveOK then
         addLog("BROLY JOIN ERROR: approach failed: "..tostring(moveError))
-        return false,"approach failed")
+        return false,"approach failed"
     end
     task.wait(0.3)
     root=hrp()
@@ -5577,14 +5577,14 @@ local function runBrolyJoinAttemptBody()
     end
     if not confirmed then
         addLog("BROLY JOIN UNCONFIRMED: "..tostring(confirmSource))
-        return false,confirmSource)
+        return false,confirmSource
     end
     if not isPlayerAtBossArenaSpawn() then
         addLog("BROLY JOIN UNCONFIRMED: character moved, but PlayerSpawn proximity could not be verified")
-        return false,"PlayerSpawn verification failed after interaction")
+        return false,"PlayerSpawn verification failed after interaction"
     end
     addLog("BROLY JOIN CONFIRMED: "..tostring(confirmSource).." | PlayerSpawn proximity verified")
-    return true,"native ClickBox prompt + PlayerSpawn verified")
+    return true,"native ClickBox prompt + PlayerSpawn verified"
 end
 
 local function runBrolyJoinAttempt()
@@ -5619,7 +5619,7 @@ local function runBrolyJoinAttempt()
     end
     if not callOK then
         addLog("BROLY JOIN ATTEMPT ERROR: " .. tostring(joined))
-        return false, "join runtime error: " .. tostring(joined)
+        return false, "join runtime error: " .. tostring(joined
     end
     return joined, reason
 end

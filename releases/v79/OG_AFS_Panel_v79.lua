@@ -5154,6 +5154,7 @@ local function runBrolyPhysicsLiftProbe()
     addLog("BROLY PHYSICS LIFT IMPULSE SENT: ApplyImpulse used; no direct AssemblyLinearVelocity assignment")
     local launchStartedAt = os.clock()
     local apexReached = false
+    local launchObserved = false
     local nextSampleAt = 0
 
     task.spawn(function()
@@ -5177,6 +5178,9 @@ local function runBrolyPhysicsLiftProbe()
             record.maxVerticalRise = math.max(record.maxVerticalRise, rise)
             record.minVerticalRise = math.min(record.minVerticalRise, rise)
             record.maxTargetError = math.max(record.maxTargetError, math.abs(targetHeight - rise))
+            if rise >= 1.5 and velocityY > 2 then
+                launchObserved = true
+            end
 
             if elapsed >= nextSampleAt then
                 addLog(string.format(
@@ -5186,7 +5190,7 @@ local function runBrolyPhysicsLiftProbe()
                 nextSampleAt = elapsed + 0.08
             end
 
-            if velocityY <= 1.0 then
+            if launchObserved and velocityY <= 1.0 then
                 apexReached = true
                 addLog(string.format(
                     "BROLY PHYSICS LIFT APEX: t=%.2fs | rise=%.2f | velocityY=%.2f",
@@ -5196,7 +5200,10 @@ local function runBrolyPhysicsLiftProbe()
             end
 
             if elapsed >= 0.8 then
-                finishBrolyNudgeProbe(record, "apex not reached within 0.8s; impulse may not be controlling this assembly")
+                local reason = launchObserved
+                    and "upward movement observed but apex not reached within 0.8s"
+                    or "no upward movement observed; impulse may not control this assembly"
+                finishBrolyNudgeProbe(record, reason)
                 return
             end
         end
@@ -5244,6 +5251,7 @@ local function runBrolyPhysicsLiftProbe()
 
         record.attachment = attachment
         record.vectorForce = vectorForce
+        record.apexPosition = root.Position
         record.holdStartedAt = os.clock()
         addLog("BROLY PHYSICS LIFT HOLD START: temporary VectorForce counters gravity at assembly center of mass | forceY="
             .. string.format("%.2f", mass * gravity) .. " | duration=0.8s | root anchored=false")
@@ -5265,7 +5273,7 @@ local function runBrolyPhysicsLiftProbe()
             local holdElapsed = os.clock() - record.holdStartedAt
             local holdPosition = root.Position
             local holdRise = holdPosition.Y - startPosition.Y
-            local holdDrift = (holdPosition - (startPosition + Vector3.new(0, holdRise, 0))).Magnitude
+            local holdDrift = record.apexPosition and (holdPosition - record.apexPosition).Magnitude or math.huge
             local holdVelocityY = root.AssemblyLinearVelocity.Y
 
             record.holdDuration = holdElapsed

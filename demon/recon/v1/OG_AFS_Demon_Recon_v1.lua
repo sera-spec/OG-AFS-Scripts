@@ -3,7 +3,7 @@ OG AFS DEMON RECON v1
 Standalone, read-only reconnaissance utility for the Demon boss in Original Anime Fighting Simulator.
 
 What it does:
-  - Searches Workspace for Demon-named instances and Humanoid models.
+  - Searches Workspace for Demon-named instances and Humanoid models under Demon/BossArena/WorldBoss context.
   - Inventories likely arena, spawn, join, and boss objects.
   - Reports ProximityPrompts and ClickDetectors without triggering them.
   - Inventories relevant RemoteEvents/RemoteFunctions without firing or invoking them.
@@ -143,11 +143,15 @@ local function findHumanoidModel(instance)
     return nil
 end
 
-local function pathHasDemon(instance)
+local function pathHasBossContext(instance)
     local current = instance
     local depth = 0
     while current and current ~= Workspace and depth < 12 do
-        if string.find(string.lower(current.Name), "demon", 1, true) then
+        local lowerName = string.lower(current.Name)
+        if string.find(lowerName, "demon", 1, true)
+            or string.find(lowerName, "bossarena", 1, true)
+            or string.find(lowerName, "demonarena", 1, true)
+            or string.find(lowerName, "worldboss", 1, true) then
             return true
         end
         current = current.Parent
@@ -169,7 +173,7 @@ local function collectCandidates()
             if model then
                 found[model] = true
             end
-        elseif instance:IsA("Humanoid") and pathHasDemon(instance) then
+        elseif instance:IsA("Humanoid") and pathHasBossContext(instance) then
             local model = findHumanoidModel(instance)
             if model then
                 found[model] = true
@@ -278,10 +282,10 @@ local function inspectBossModel(model, index)
     pushLine("MODEL ROOT POSITION: " .. safePosition(root))
     pushLine("MODEL PRIMARY PART: " .. (primary and safeFullName(primary) or "none"))
 
-    local boxCFrame, boxSize = safeCall(function()
+    local boxOK, boxCFrame, boxSize = pcall(function()
         return model:GetBoundingBox()
-    end, nil)
-    if boxCFrame and boxSize then
+    end)
+    if boxOK and boxCFrame and boxSize then
         pushLine("MODEL BOUNDING BOX: center=" .. safeVector(boxCFrame.Position) .. " size=" .. safeVector(boxSize))
     else
         pushLine("MODEL BOUNDING BOX: unavailable")

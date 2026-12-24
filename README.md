@@ -2,47 +2,46 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v76
+## Current release: v77
 
-Source: [OG AFS Panel v76](releases/v76/OG_AFS_Panel_v76.lua)
+Source: [OG AFS Panel v77](releases/v77/OG_AFS_Panel_v77.lua)
 
-v76 retains the passive normal-movement replication test from v75 and adds a controlled **6-stud unanchored CFrame probe**.
+v77 retains the passive normal-movement test and horizontal **Nudge +6** test, and adds **Up +10**, a one-shot 10-stud vertical CFrame request.
 
-The new **Nudge +6** button:
+The vertical probe:
 - Requires a living character with an unanchored HumanoidRootPart.
-- Requests one 6-stud horizontal displacement relative to the character's current facing direction.
-- Leaves the root unanchored and does not modify velocity, WalkSpeed, JumpPower, JumpHeight, or AutoRotate.
-- Does not invoke remotes or change server scripts.
-- Observes the local position for 3 seconds and reports whether it remains near the requested target or drifts away.
+- Requests one 10-stud upward displacement while preserving the current orientation.
+- Does not anchor the root or set velocity, WalkSpeed, JumpPower, JumpHeight, or AutoRotate.
+- Does not invoke remotes or alter server-side scripts.
+- Observes the local character for 3 seconds while normal gravity and physics continue.
+- Logs local vertical rise, target error, displacement, velocity, and any anchoring-state change.
 
-**This is a client-side diagnostic, not proof of server acceptance.** The script cannot read another client's copy of your avatar. Have the second account watch the character during the nudge and report whether it visibly moves approximately 6 studs. A local position that remains at the target is not sufficient evidence by itself.
+**A locally stable or moved position does not prove server acceptance.** Use the second account's live view to verify whether it sees the upward movement. The character may begin falling again under normal gravity during the 3-second observation, so look for the initial upward step rather than expecting the avatar to hover.
 
-### v76 test procedure
+### v77 test procedure
 
-1. Stop any older OG AFS execution and run the v76 loader.
-2. Confirm the panel header and Logs say **v76**.
-3. Test in a safe area, away from Broly, with the second account watching your avatar.
-4. Press **Nudge +6** once. Do not press it repeatedly.
-5. Check whether the second account sees one small horizontal step.
-6. Send the nudge diagnostic log lines and tell me what the second account saw.
+1. Stop any older OG AFS execution and run the v77 loader.
+2. Confirm the panel header and Logs say **v77**.
+3. Test in a safe area away from Broly. Have the second account keep your avatar in view.
+4. Press **Up +10** exactly once. Do not press it repeatedly.
+5. Check whether the second account sees one upward movement of approximately 10 studs. It may see the character begin falling afterward.
+6. Send the `BROLY UNANCHORED VERTICAL` log lines and tell me exactly what the second account saw.
 
-Do not use the v74 anchored idle hold during this test. Do not combine the nudge with E/R/F, Palm, other teleports, or movement scripts. If the second account does not see movement, do not repeat the test rapidly.
-
-The **Walk Test** remains available to confirm ordinary movement replication. The **Stop Test** button stops either active diagnostic monitor; it does not move the character back.
+Run only one diagnostic at a time. Do not combine Up +10 with Nudge +6, Walk, E/R/F, Palm, or another movement script. The shared Stop button ends the observation; it does not move the character back.
 
 ## Execute
 
 Use the version-specific loader:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v76.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v77.lua"))()
 ```
 
 The loader pins the script to immutable source commit:
 
-772e8bfc49c024637ca2aa954de9821efc9c109d
+0fa7059aaf2f4cca78c79d3a13d0ef82bfccd9a7
 
-The default loader.lua also points to v76. Use loader_v76.lua when avoiding stale executor caches.
+The default `loader.lua` also points to v77. Use `loader_v77.lua` to avoid stale executor caches.
 
 ## Previous releases
 

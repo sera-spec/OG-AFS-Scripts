@@ -1,27 +1,27 @@
 -- OG AFS - Panel v99
 -- V99: overhead anchored hold facing straight down; continuous E/R/F cycle; early HP monitoring and safety cutoff.
--- V96 tightens lift acquisition to a 1-stud window and makes the requested BossSpawn+height the PD hold target.
+-- V96 tightens lift acquisition to a 1-stud window; V99 uses a fixed anchored hold after capture.
 -- V96 adds read-only Anchored observers for every character BasePart and correlates transitions with the latest E/R/F input.
 -- Broly unified controller uses Workspace.BossArena.ClickBox.Prompt for native join.
 -- It verifies Workspace.BossArena.PlayerSpawn, lifts above BossSpawn, locks an overhead downward-facing position, and repeats E/R/F.
 -- Arena center is read dynamically from Workspace.BossArena.BossSpawn, not a stale Z literal.
--- Conservative 60-stud target above BossSpawn; capture while ascending, then maintain altitude with a bounded vertical PD force.
+-- Conservative 60-stud target above BossSpawn; capture while ascending, then lock position and face straight down.
 -- v86 adds controller-thread startup confirmation, first-tick stage logs, protected worker ticks, and fatal/schedule error reporting.
 -- v86 logs the PlayerSpawn distance/live-Broli decision and explicitly marks each native join attempt.
 -- v96 records root and other character-part Anchored transitions, including current skill, input method, phase, and time since input.
--- It does not force the character to unanchor or bypass game-controlled movement states.
--- v94 uses a bounded vertical PD hold and suspends after post-start worker failures.
+-- V99 anchors the local character overhead during the skill loop and restores the original anchor state on stop.
+-- v94 introduced bounded vertical PD hold; V99 replaces the PD hold with a fixed overhead anchor.
 -- Broly controller and native join now share the same forward-declared local helper functions.
 -- No Kurama slot-5 equip or Palm Rotation X is sent.
--- v96 drives the bounded vertical PD hold toward the requested targetY rather than freezing the first captured position.
--- The avatar stays upright; the old downward-facing anchored/AlignPosition hold is removed.
+-- V99 reasserts the BossSpawn+height CFrame during every skill wait to resist knockback and keep a straight-down facing.
+-- The avatar faces directly down toward BossSpawn while the overhead hold is active.
 -- Kurama tab has a separate Broly Auto Farm toggle that waits for an active Dimension 2 Broli.
 -- Broly tab is reduced to scan/start/stop and fixed-target information.
 -- v82 raises the Physics Lift target from 10 to 20 studs; the 5-second gravity-compensation hold is unchanged.
 -- The impulse launch is recalculated for 20 studs; the 0.8-second apex-detection window and hold mechanics remain unchanged.
--- The hold aborts safely if the character, force, anchoring state, or position becomes invalid.
+-- The hold stops on character, dimension, boss, HP, or position safety failures.
 -- Uses one mass-scaled ApplyImpulse and a temporary local VectorForce to counter gravity briefly.
--- Character remains unanchored; all temporary constraints are removed on stop, completion, or shutdown.
+-- Earlier physics-hold versions kept the character unanchored; V99 intentionally anchors it during the overhead attack loop.
 -- The lift remains unanchored and does not modify assembly velocity or Humanoid movement properties.
 -- It tests whether repeated small position corrections are visible to a second client.
 -- The vertical probe leaves the character unanchored and observes normal gravity/physics afterward.

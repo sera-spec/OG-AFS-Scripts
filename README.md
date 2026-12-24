@@ -2,27 +2,28 @@
 
 This repository hosts versioned OG AFS client-side scripts.
 
-## Current release: v53
+## Current release: v54
 
-Source: [OG AFS Panel v53](releases/v53/OG_AFS_Panel_v53.lua)
+Source: [OG AFS Panel v54](releases/v54/OG_AFS_Panel_v54.lua)
 
-v53 updates the Dimension 2 Broli controller based on the v52 test results:
+v54 updates the Dimension 2 Broli controller:
 
-- Holds the player directly above the live `Workspace.BossArena.Broli.HumanoidRootPart`, with a default vertical offset of 50 studs and no orbiting or horizontal offset.
-- Re-centers above Broli while it moves, approximately every 0.08 seconds during the key interval.
-- Repeats the equipped E -> R -> F key sequence with a default 0.45-second gap.
-- Requires the user to start the loop manually and provides a Stop loop button.
-- Stops on manual request, player death/character change, leaving Dimension 2, missing Broli/root, input failure, or when player HP reaches the default 50% safety threshold.
-- Records whether Broli's displayed HP changes after each key.
-- Restores the player's prior Anchored and AutoRotate settings when the loop stops or the panel closes.
+- During the repeating E -> R -> F sequence, the player remains directly above the moving Broli root at a default height of 50 studs.
+- The overhead controller follows Broli while the loop runs. There is no horizontal orbit.
+- The **Palm Rotation X** button queues a manual X action. The loop finishes its current E/R/F cycle, briefly moves to close range, sends X, measures Broli's displayed HP, then returns overhead.
+- Palm Rotation has a 12-second default minimum cooldown. The cooldown is configurable from the Broly tab.
+- The normal **Stop loop** button remains available.
+- The loop stops on manual request, player death/character change, leaving Dimension 2, missing Broli/root, input failure, or when player HP reaches the default 70% safety threshold.
+- Existing Kurama and other automation systems are preserved.
 
-The controller does not auto-join the World Boss encounter. Sending a key is not proof that the game registered a hit; v53 logs boss HP changes so hit registration can be evaluated. Actual live executor behavior remains unverified.
+The Broli controller does not auto-join the World Boss encounter. The Palm Rotation action is manually requested; it is not automatically inserted into every E/R/F cycle. A sent key does not prove that the server registered a hit. v54 records boss-health changes for E, R, F, and Palm Rotation X.
 
-The loader pins the v53 source to immutable commit SHA:
-`b59cc4471d42aeaea65047c96e1bcdf786681ca7`
+The loader pins the v54 source to immutable commit SHA:
+`778954927ebfe772366c2d8c9b65c439029f61dc`
 
 ## Previous releases
 
+- [OG AFS Panel v53](releases/v53/OG_AFS_Panel_v53.lua)
 - [OG AFS Panel v52](releases/v52/OG_AFS_Panel_v52.lua)
 - [OG AFS Panel v51](releases/v51/OG_AFS_Panel_v51.lua)
 - [OG AFS Panel v50](releases/v50/OG_AFS_Panel_v50.lua)

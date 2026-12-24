@@ -2,24 +2,23 @@
 
 This repository hosts versioned OG AFS client-side scripts.
 
-## Current release: v62
+## Current release: v63
 
-Source: [OG AFS Panel v62](releases/v62/OG_AFS_Panel_v62.lua)
+Source: [OG AFS Panel v63](releases/v63/OG_AFS_Panel_v63.lua)
 
-v62 adds a reversible 10-second local Broli freeze experiment:
+v63 fixes the Broly-tab layout so the freeze controls are visible without scrolling:
 
-- The test sets the locally replicated Broli HumanoidRootPart to Anchored and sets local Humanoid movement properties to zero.
-- It monitors the root's CFrame drift and logs whether the Anchored property is reset during the test.
-- It restores the saved local root anchoring/velocity and Humanoid movement properties afterward. A Restore Broli button is also available.
-- This is a client-side experiment only. It cannot guarantee that the server's NPC AI stops moving or attacking, and it does not prevent server-side damage.
-- Existing v61 350/500-stud idle range tests, full replicated remote inventory, v60 damage monitoring, arena scan, E/R/F loop, Palm X, and Kurama systems are retained.
+- **Freeze Broli 10s** and **Restore Broli** have been moved to the visible upper portion of the diagnostics card.
+- The control positions are within the Broly page's current 314-pixel visible content area.
+- The freeze remains a reversible client-side root/Humanoid property experiment. It does not guarantee that server-side Broli AI stops or that player damage is prevented.
+- All v62 local freeze monitoring/restoration behavior and previous range tests, damage monitoring, arena scanner, combat loop, Palm X, and Kurama systems are retained.
 
-Use Freeze Broli 10s, then check Logs for BROLY LOCAL FREEZE DRIFT, Anchored resets, and the final result. A stable local root does not prove the server-side boss stopped.
-
-Loader pins v62 to immutable source commit:
-`ed90f723a439a72fcd05b0a9ede756382933c636`
+Loader pins v63 to immutable source commit:
+`0e18104ee4c572097899690b6c8a5152fcbe0473`
 
 ## Previous releases
+
+- [OG AFS Panel v62](releases/v62/OG_AFS_Panel_v62.lua)
 
 - [OG AFS Panel v61](releases/v61/OG_AFS_Panel_v61.lua)
 
@@ -47,6 +46,18 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scri
 - Hosting the script remotely does not reduce the amount of Lua code the executor must compile.
 - The repository is public. Never place Roblox session cookies, passwords, access tokens, or other secrets in it.
 
+
+## Execute
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader.lua"))()
+```
+
+## Notes
+
+- The loader checks download, compilation, and runtime errors.
+- Hosting the script remotely does not reduce the amount of Lua code the executor must compile.
+- The repository is public. Never place Roblox session cookies, passwords, access tokens, or other secrets in it.
 
 ## Execute
 

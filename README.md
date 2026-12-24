@@ -2,30 +2,26 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v73
+## Current release: v74
 
-Source: [OG AFS Panel v73](releases/v73/OG_AFS_Panel_v73.lua)
+Source: [OG AFS Panel v74](releases/v74/OG_AFS_Panel_v74.lua)
 
-v73 adds a damage-time geometry snapshot to every HP-loss report. It records up to four active or recently removed Ball objects and four HitParts, including their class, shape, size, position, touch/collision settings, transparency, anchoring, and distance from the player root.
+v74 raises the default fixed arena-anchor height for the Broli E/R/F loop from 120 to **220 studs above the scanned arena plane**. The configurable range is now 25-300 studs; the prior 150-stud cap has been removed from the loop and idle-hold test.
 
-For a uniformly sized `Shape=Ball` Part, the diagnostic calculates the sphere's radius and its minimum geometric gap to the oriented bounding boxes of the character's direct body parts. A negative `minSphereBoxGap` indicates geometric overlap with at least one measured body-part box at the snapshot time. This is geometric evidence only, not proof that the Ball caused server-side damage. Non-spherical or non-uniform objects are reported without a sphere-overlap calculation.
+The v73 trace showed a 200×200×200 transparent, touch-enabled Block. A 220-stud anchor is a conservative local evasion test against the largest observed Ball volume, with additional vertical clearance above the scanned base plane. It does not cancel Broli's server-side attacks or guarantee immunity. The trace supplied for v73 was recorded near ground level, so the elevated anchor still needs a live test.
 
-HitPart snapshots include the nearest character body-part center. Existing compact damage-centered reports, animation offsets, lifecycle/contact correlation, and automatic stop after player defeat remain.
+**Do not queue Palm Rotation X during the evasion test.** That action deliberately approaches Broli to about 6 studs and places the player back inside the observed danger zone.
 
-### v73 test procedure
+All v73 damage-time Ball/HitPart geometry snapshots, compact damage-centered reports, and death-aware trace stop remain.
 
-1. Stop any older OG AFS execution, then execute the pinned loader.
-2. Confirm the panel header and Logs say **v73**.
-3. Enter Dimension 2, let Broli finish loading, and press **Trace AoE 30s**.
-4. Do not press **Freeze Broli**. Keep the attack sequence unmodified.
-5. Let the trace capture damage or player defeat. Avoid moving during the trace where practical.
-6. Copy the Logs output. Prioritize:
-   - `BROLY AOE DAMAGE REPORT`
-   - `BROLY AOE GEOMETRY`
-   - `BROLY AOE DETAIL`
-   - `BROLY AOE TRACE END`
+### v74 test procedure
 
-A negative sphere-to-body-box gap establishes local geometric overlap at the client snapshot. It does not establish which server-side handler applied damage or whether server collision/overlap validation used the same state.
+1. Stop any older OG AFS execution, then run the pinned loader.
+2. Confirm the panel header and Logs say **v74**.
+3. Check the Height field is **220**. Leave it at 220 for the first test.
+4. Do not press **Palm Rotation X**.
+5. Press **Start E/R/F** and let it run while monitoring player HP.
+6. If damage still occurs, stop the loop and send the Logs output, especially `BROLY PLAYER DAMAGE EVENT`, `BROLY LOOP START`, and any `BROLY LOOP HIT` lines.
 
 ## Execute
 
@@ -37,10 +33,11 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scri
 
 The loader pins the script to immutable source commit:
 
-`b189a897e3bc4e496d17a2e28718212b7eadf54f`
+`63e165129f074b20b08d9649742642ff0bca6894`
 
 ## Previous releases
 
+- [OG AFS Panel v73](releases/v73/OG_AFS_Panel_v73.lua)
 - [OG AFS Panel v72](releases/v72/OG_AFS_Panel_v72.lua)
 - [OG AFS Panel v71](releases/v71/OG_AFS_Panel_v71.lua)
 - [OG AFS Panel v70](releases/v70/OG_AFS_Panel_v70.lua)

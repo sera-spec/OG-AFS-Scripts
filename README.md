@@ -2,11 +2,11 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v91
+## Current release: v92
 
-Source: [OG AFS Panel v91](releases/v91/OG_AFS_Panel_v91.lua)
+Source: [OG AFS Panel v92](releases/v92/OG_AFS_Panel_v92.lua)
 
-v91 removes the Broly controller's call to getWorldBossJoinTargets(), which was declared in a different lexical scope and therefore resolved as nil. The join routine now directly resolves the already-observed Workspace.BossArena.ClickBox.Prompt and logs the resolved target before attempting movement and E input. It retains v90's corrected join-lock handling and staged loader diagnostics.
+v92 addresses the two failures shown in v91's runtime logs. Arena membership now recognizes both PlayerSpawn and the BossSpawn combat area, so moving to the boss does not trigger another join. The controller waits for a live Broli after a confirmed join instead of rejoining after an arbitrary eight-second timeout. A new join is requested only after a boss defeat/disappearance. Lift preflight now runs before any horizontal movement, and supports the observed 325.3-stud rise up to a 400-stud limit. If the lift cannot be verified, the controller suspends before E/R/F casting. It also waits rather than rejoining when the HumanoidRootPart is anchored.
 
 ### Broly unified auto farm
 
@@ -48,7 +48,7 @@ V87 should pass the previous v86 failure point and log `BROLY AUTO CONTROLLER FI
 Use the version-specific pinned loader:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v91.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v92.lua"))()
 ```
 
 The pinned loader uses immutable source commit:

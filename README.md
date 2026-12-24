@@ -2,11 +2,11 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v85
+## Current release: v86
 
-Source: [OG AFS Panel v85](releases/v85/OG_AFS_Panel_v85.lua)
+Source: [OG AFS Panel v86](releases/v86/OG_AFS_Panel_v86.lua)
 
-v85 changes Broly automation into a unified join, fight, defeat-detection, and repeat controller. It uses the native `Workspace.BossArena.ClickBox.Prompt` join interaction, verifies arrival near `Workspace.BossArena.PlayerSpawn`, detects a live Broli using its displayed HP, and repeats the E -> R -> F sequence until the boss is defeated or the player/arena state changes.
+v86 keeps the unified Broly join/fight/repeat controller and adds diagnostics for the failure case where Start appears ON but the controller does not progress. It reports whether the worker was scheduled and started, logs the first controller tick and its PlayerSpawn/live-Broli decision, marks entry into every native join attempt, and reports protected tick errors instead of silently losing the worker.
 
 ### Broly unified auto farm
 
@@ -31,29 +31,35 @@ v85 changes Broly automation into a unified join, fight, defeat-detection, and r
 
 ### First test procedure
 
-1. Stop older OG AFS executions and run the v85 loader.
-2. Confirm the panel header and startup log say **v85**.
+1. Stop older OG AFS executions and run the v86 loader.
+2. Confirm the panel header and startup log say **v86**.
 3. Enter Dimension 2. Enable **Broly Unified Auto Farm** in the Kurama tab.
 4. Watch the Logs for `BROLY JOIN APPROACH`, `BROLY JOIN CONFIRMED`, `BROLY AUTO FARM LIFT START`, `LIFT APEX`, `HOLD START`, and `CAST`.
 5. Have the second account verify that your avatar reaches the target above `BossSpawn`, stays upright, and remains near the target while E -> R -> F repeats.
 6. After a defeat, check for `BROLY AUTO FARM HIT`, `boss HP reached zero`, and another `BROLY JOIN` sequence.
 7. Use **Stop Auto Farm** or switch off the Kurama-tab toggle to stop the controller.
 
+### v86 startup diagnostics
+
+After clicking Start Auto Farm, expect these entries in order: `BROLY AUTO CONTROLLER THREAD SCHEDULED`, `BROLY AUTO CONTROLLER THREAD STARTED`, `BROLY AUTO CONTROLLER FIRST TICK`, then either `BROLY JOIN ATTEMPT ENTERED` / `BROLY JOIN APPROACH` or a clear wait/block reason. A `TICK ERROR`, `FATAL ERROR`, or `SCHEDULE ERROR` line identifies the failing stage.
+
 ## Execute
 
 Use the version-specific pinned loader:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v85.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v86.lua"))()
 ```
 
 The pinned loader uses immutable source commit:
 
-1dec057e7e494e08df0c80dfdc0c4f03b3f3e34c
+7ca5aa8e297bea997c3152c1d7cf2af0db2e942e
 
-The default `loader.lua` also points to v85. Use `loader_v85.lua` to avoid stale executor caches.
+The default `loader.lua` also points to v85. Use `loader_v86.lua` to avoid stale executor caches.
 
 ## Previous releases
+
+- [OG AFS Panel v85](releases/v85/OG_AFS_Panel_v85.lua)
 
 - [OG AFS Panel v84](releases/v84/OG_AFS_Panel_v84.lua)
 - [OG AFS Panel v83](releases/v83/OG_AFS_Panel_v83.lua)

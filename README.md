@@ -2,11 +2,11 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v90
+## Current release: v91
 
-Source: [OG AFS Panel v90](releases/v90/OG_AFS_Panel_v90.lua)
+Source: [OG AFS Panel v91](releases/v90/OG_AFS_Panel_v90.lua)
 
-v90 fixes two syntax errors introduced in v89's join wrapper that prevented the source from compiling. It retains the join lock timestamp, attempt ID, guaranteed lock release after protected execution, and stale-lock recovery. The v88 helper initialization fix and v86 startup tracing remain. The v90 loader prints separate download, compile, and execution-stage messages.
+v91 removes the Broly controller's call to getWorldBossJoinTargets(), which was declared in a different lexical scope and therefore resolved as nil. The join routine now directly resolves the already-observed Workspace.BossArena.ClickBox.Prompt and logs the resolved target before attempting movement and E input. It retains v90's corrected join-lock handling and staged loader diagnostics.
 
 ### Broly unified auto farm
 
@@ -31,7 +31,7 @@ v90 fixes two syntax errors introduced in v89's join wrapper that prevented the 
 
 ### First test procedure
 
-1. Stop older OG AFS executions and run the v90 loader.
+1. Stop older OG AFS executions and run the v91 loader.
 2. Confirm the panel header and startup log say **v90**.
 3. Enter Dimension 2. Enable **Broly Unified Auto Farm** in the Kurama tab.
 4. Watch the Logs for `BROLY JOIN APPROACH`, `BROLY JOIN CONFIRMED`, `BROLY AUTO FARM LIFT START`, `LIFT APEX`, `HOLD START`, and `CAST`.
@@ -48,14 +48,14 @@ V87 should pass the previous v86 failure point and log `BROLY AUTO CONTROLLER FI
 Use the version-specific pinned loader:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v90.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v91.lua"))()
 ```
 
 The pinned loader uses immutable source commit:
 
 4f6da6e49568c001368a72c39f385de11cf5dec0
 
-The default `loader.lua` also points to v90. Use `loader_v90.lua` to avoid stale executor caches.
+The default `loader.lua` also points to v90. Use `loader_v91.lua` to avoid stale executor caches.
 
 ## Previous releases
 

@@ -2951,7 +2951,7 @@ local function runBrolyIdleHoldTest(horizontalDistance)
     end
     local targetCFrame = CFrame.lookAt(targetPosition, targetPosition + Vector3.new(0, -1, 0),
         Vector3.new(0, 0, -1))
-    local initialDistance = (root.Position - bossRoot.Position).Magnitude
+    local initialDistance = (targetPosition - bossRoot.Position).Magnitude
 
     local record = {
         character = character,

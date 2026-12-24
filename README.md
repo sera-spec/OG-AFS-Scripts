@@ -19,7 +19,7 @@ v56 updates the Dimension 2 Broli controller:
 The map-center coordinates are currently the world origin `(0, 0, 0)`. If the game map is not centered there, the anchor will need its X/Z coordinates adjusted. A sent key does not prove that the server registered a hit. v56 records boss-health changes for E, R, F, and Palm Rotation X.
 
 The loader pins the v56 source to immutable commit SHA:
-`e6f4032238fd6e03d335559f47d51088782dbc52`
+`da05acde846c4be94c1fd80819e775e4cd294b81`
 
 ## Previous releases
 

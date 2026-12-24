@@ -2,25 +2,26 @@
 
 This repository hosts versioned OG AFS client-side scripts.
 
-## Current release: v61
+## Current release: v62
 
-Source: [OG AFS Panel v61](releases/v61/OG_AFS_Panel_v61.lua)
+Source: [OG AFS Panel v62](releases/v62/OG_AFS_Panel_v62.lua)
 
-v61 adds two stationary, no-skill range tests and corrects the remote inventory:
+v62 adds a reversible 10-second local Broli freeze experiment:
 
-- **Idle 350:** anchors the player 350 studs horizontally away from Broli's starting root, at the selected vertical offset, and monitors health for 15 seconds without sending E/R/F or Palm X.
-- **Idle 500:** runs the same test at 500 horizontal studs.
-- Both range tests restore the original player position, anchoring state, and AutoRotate setting after completion or manual stop.
-- **Scan damage:** now lists every replicated RemoteEvent and RemoteFunction, regardless of its name, in addition to the previous relevant ModuleScript and local protection-object scan.
-- The scan remains read-only. It does not invoke remotes. Server Script source and server-side handlers are not visible to this client scan.
-- The v60 fixed-anchor idle hold, v59 event-based damage monitor, arena scanner, E/R/F controller, manual Palm X, Kurama automation, and other systems are retained.
+- The test sets the locally replicated Broli HumanoidRootPart to Anchored and sets local Humanoid movement properties to zero.
+- It monitors the root's CFrame drift and logs whether the Anchored property is reset during the test.
+- It restores the saved local root anchoring/velocity and Humanoid movement properties afterward. A Restore Broli button is also available.
+- This is a client-side experiment only. It cannot guarantee that the server's NPC AI stops moving or attacking, and it does not prevent server-side damage.
+- Existing v61 350/500-stud idle range tests, full replicated remote inventory, v60 damage monitoring, arena scan, E/R/F loop, Palm X, and Kurama systems are retained.
 
-The tests help distinguish a limited-range boss attack from damage that follows the player across a wider area. A lack of damage at a farther test point would not prove a godmode vulnerability; it would show that distance or position changes the incoming damage.
+Use Freeze Broli 10s, then check Logs for BROLY LOCAL FREEZE DRIFT, Anchored resets, and the final result. A stable local root does not prove the server-side boss stopped.
 
-Loader pins v61 to immutable source commit:
-`b835c9dcbdbe38c3544727a893dc96cbaeeef3bb`
+Loader pins v62 to immutable source commit:
+`ed90f723a439a72fcd05b0a9ede756382933c636`
 
 ## Previous releases
+
+- [OG AFS Panel v61](releases/v61/OG_AFS_Panel_v61.lua)
 
 - [OG AFS Panel v60](releases/v60/OG_AFS_Panel_v60.lua)
 
@@ -46,6 +47,18 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scri
 - Hosting the script remotely does not reduce the amount of Lua code the executor must compile.
 - The repository is public. Never place Roblox session cookies, passwords, access tokens, or other secrets in it.
 
+
+## Execute
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader.lua"))()
+```
+
+## Notes
+
+- The loader checks download, compilation, and runtime errors.
+- Hosting the script remotely does not reduce the amount of Lua code the executor must compile.
+- The repository is public. Never place Roblox session cookies, passwords, access tokens, or other secrets in it.
 
 ## Execute
 

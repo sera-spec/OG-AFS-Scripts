@@ -6078,10 +6078,12 @@ local function startBrolyLoop()
             if not humanoid.Parent then return false,"Humanoid missing" end
             if humanoid.Health<=0 then return false,"player defeated" end
             if humanoid.Health<=healthFloor then
-                return false,string.format(
+                local reason=string.format(
                     "player HP safety floor reached (current=%.2f floor=%.2f start=%.2f)",
                     humanoid.Health,healthFloor,baselineHP
                 )
+                addLog("BROLY V98 HP SAFETY STOP: "..reason)
+                return false,reason
             end
             if not root.Parent or hrp()~=root then return false,"HumanoidRootPart missing or replaced" end
             if root.Anchored then return false,"root unexpectedly became anchored" end

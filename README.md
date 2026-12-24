@@ -2,26 +2,30 @@
 
 This repository hosts versioned OG AFS client-side scripts.
 
-## Current release: v64
+## Current release: v65
 
-Source: [OG AFS Panel v64](releases/v64/OG_AFS_Panel_v64.lua)
+Source: [OG AFS Panel v65](releases/v65/OG_AFS_Panel_v65.lua)
 
-v64 adds a 30-second read-only Broli AoE trace:
+v65 sharpens the Broli AoE trace around the signals observed in v64:
 
-- Captures Broli Animator AnimationPlayed events and animation IDs.
-- Samples currently playing animation tracks once per second.
-- Watches Workspace.DescendantAdded for nearby particle emitters, trails, beams, sounds, explosions, highlights, attachments, and named attack/effect objects.
-- When the local player's Humanoid loses health, logs Broli's position/distance, the player's position, recent animation IDs, recent effect candidates, and currently playing tracks.
-- Trace can run while the local Broli root-freeze test is active. Start Trace AoE 30s first, then Freeze Broli 10s.
-- Stop AoE Trace disconnects the listeners. Panel shutdown also disconnects them.
-- This is read-only instrumentation. It does not invoke remotes, disable server attack code, or claim to prevent damage.
+- Captures only Action-priority Broli animation starts and stops; movement-priority tracks are filtered from the trace.
+- Watches both existing and newly created BaseParts named HitPart for CFrame movement and records the position/time of each significant move.
+- Watches existing and newly created Sound instances named Woosh for transitions into playback.
+- Records nearby Damage BillboardGui and other named/visual effect candidates as they are created.
+- On player HP loss, reports only Action animation events from the previous 3 seconds and effects from the previous 1.5 seconds, reducing stale results.
+- Start Trace AoE 30s first, then use Freeze Broli 10s if you want to reproduce the AoE while Broli's local root is frozen.
+- Trace listeners are disconnected on manual stop, trace timeout, or panel shutdown. No remotes are invoked or modified.
 
-Existing v63 local Broli freeze/restore controls, v61 350/500-stud idle tests and remote inventory, damage monitoring, arena scanner, E/R/F loop, Palm X, and Kurama systems are retained.
+The current logs suggest Animation ID 5069941901 and Animation ID 5070486517 are worth correlating with HitPart and Woosh events. Their exact move names have not been established.
 
-Loader pins v64 to immutable source commit:
-`f91015be2661b2ab025a9facb6a5a402a313f90e`
+Existing local freeze/restore, v61 range tests, full replicated remote inventory, player damage monitoring, arena scanner, E/R/F controller, Palm X, and Kurama systems are retained.
+
+Loader pins v65 to immutable source commit:
+`6530840ede4617168f5c239b9d57545d60315e4c`
 
 ## Previous releases
+
+- [OG AFS Panel v64](releases/v64/OG_AFS_Panel_v64.lua)
 
 - [OG AFS Panel v63](releases/v63/OG_AFS_Panel_v63.lua)
 
@@ -53,6 +57,18 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scri
 - Hosting the script remotely does not reduce the amount of Lua code the executor must compile.
 - The repository is public. Never place Roblox session cookies, passwords, access tokens, or other secrets in it.
 
+
+## Execute
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader.lua"))()
+```
+
+## Notes
+
+- The loader checks download, compilation, and runtime errors.
+- Hosting the script remotely does not reduce the amount of Lua code the executor must compile.
+- The repository is public. Never place Roblox session cookies, passwords, access tokens, or other secrets in it.
 
 ## Execute
 

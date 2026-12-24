@@ -2,26 +2,26 @@
 
 This repository hosts versioned OG AFS client-side scripts.
 
-## Current release: v59
+## Current release: v60
 
-Source: [OG AFS Panel v59](releases/v59/OG_AFS_Panel_v59.lua)
+Source: [OG AFS Panel v60](releases/v60/OG_AFS_Panel_v60.lua)
 
-v59 adds event-based player damage diagnostics for the Dimension 2 Broli controller:
+v60 adds two controlled diagnostics for the Dimension 2 Broli encounter:
 
-- The full E/R/F loop automatically monitors the local Humanoid's health.
-- Every health-loss event logs the amount lost, elapsed time, current combat phase, anchored state, player position, Broli distance and position, and Humanoid state.
-- One-second snapshots provide context even when no damage event occurs.
-- The Broly tab's manual monitor records the same details for 15 seconds when the E/R/F loop is off.
-- Stop messages distinguish defeat, character replacement, missing Humanoid, and missing HumanoidRootPart.
-- The fixed-anchor status message now correctly describes the arena coordinates instead of saying world origin.
-- Existing scanner, E/R/F behavior, manual Palm X, Kurama features, and other systems are retained.
+- **Idle hold test:** moves the player to the same fixed arena anchor and selected height used by E/R/F, anchors the character, sends no skill inputs, and monitors player health for 15 seconds. It restores the original player position and movement state afterward.
+- **Read-only damage/protection scan:** lists client-visible replicated RemoteEvents/RemoteFunctions and relevant ModuleScripts, inspects local character protection-like objects and attributes, and lists direct children of RSPackage.Events.
+- The scan does not invoke or modify remotes. Server Script source and server-side handlers are not visible to this client scan.
+- The v59 automatic health-event monitor remains active for the normal E/R/F loop.
+- Existing arena scanner, E/R/F controller, manual Palm X, Kurama automation, and other systems are retained.
 
-The diagnostics do not grant invulnerability or bypass the game's damage validation. They are intended to establish whether damage correlates with a skill phase, position, or distance from Broli.
+The purpose is to determine whether Broli damages the player at the exact E/R/F anchor even when no attacks are being sent, and to identify client-visible game systems that may implement legitimate protection. This release does not claim or implement godmode.
 
-Loader pins v59 to immutable source commit:
-`1fe976f74e39792f1502ac8d20d7c2b13dedcd59`
+Loader pins v60 to immutable source commit:
+`f4f3f186e0db70a1cb82486f7e23162efcb5483a`
 
 ## Previous releases
+
+- [OG AFS Panel v59](releases/v59/OG_AFS_Panel_v59.lua)
 
 - [OG AFS Panel v58](releases/v58/OG_AFS_Panel_v58.lua)
 
@@ -30,6 +30,19 @@ Loader pins v59 to immutable source commit:
 - [OG AFS Panel v55](releases/v55/OG_AFS_Panel_v55.lua)
 - [OG AFS Panel v54](releases/v54/OG_AFS_Panel_v54.lua)
 - [OG AFS Panel v53](releases/v53/OG_AFS_Panel_v53.lua)
+
+## Execute
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader.lua"))()
+```
+
+## Notes
+
+- The loader checks download, compilation, and runtime errors.
+- Hosting the script remotely does not reduce the amount of Lua code the executor must compile.
+- The repository is public. Never place Roblox session cookies, passwords, access tokens, or other secrets in it.
+
 
 ## Execute
 

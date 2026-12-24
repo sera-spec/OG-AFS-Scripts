@@ -2,17 +2,17 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v97 diagnostic build
+## Current release: v98 controlled combat diagnostic
 
-Source: [OG AFS Panel v97](releases/v97/OG_AFS_Panel_v97.lua)
+Source: [OG AFS Panel v98](releases/v98/OG_AFS_Panel_v98.lua)
 
-Original upload: [OG AFS Panel v97 (original location)](releases/OG_AFS_Panel_v97.lua)
+Previous V97 original upload retained: [OG AFS Panel v97](releases/OG_AFS_Panel_v97.lua)
 
-Version loader: [loader_v97.lua](loader_v97.lua)
+Version loader: [loader_v98.lua](loader_v98.lua)
 
-V97 is a **diagnostic-only lift and hold test**, not a confirmed horizontal-drift fix or production combat release. It preserves the V96 one-stud lift capture and requested-height PD hold, adds a buffered per-frame movement trace during the lift, and reports position, XYZ velocity, horizontal speed, X/Z displacement from BossSpawn, an unexplained-movement estimate, Humanoid MoveDirection/WalkSpeed, assembly mass, anchoring state, Humanoid state, Broli distance, and nearby collidable parts. The trace is printed when the lift trace ends to avoid flooding the console during ascent.
+V98 is a **controlled combat diagnostic**, not a production farm release. It preserves V97's lift, one-stud capture, requested-height PD hold, and buffered per-frame movement trace. It enables E/R/F for exactly one sequence, then remains in the hold for observation. It does not repeat the skills or automatically rejoin after the test round.
 
-Combat skills are disabled by default (`brolySkillsEnabled = false`). After a successful lift and hold setup, V97 performs a six-second no-skill hold test and then suspends. It does not prove the cause of horizontal drift and does not include a confirmed drift correction. Training, mob, case, and fruit automation loops include Broly-active guards; stop other movement scripts and avoid movement input during the diagnostic test.
+The health safety floor is 60% of the player's HP at the start of the run. The loop stops if HP reaches or falls below that floor, if the root becomes anchored, if horizontal drift exceeds 35 studs, if the character/dimension/boss/hold objects become invalid, or when Stop is pressed. Stopping destroys the temporary hold force, so normal gravity resumes. This is not damage immunity. Training, mob, case, and fruit automation loops include Broly-active guards; stop other movement scripts and avoid movement input during the test.
 
 ### Broly unified auto farm
 
@@ -22,8 +22,8 @@ Combat skills are disabled by default (`brolySkillsEnabled = false`). After a su
 - Confirms joining only after the player is within the verified `Workspace.BossArena.PlayerSpawn` proximity range. It does not equip slot 5.
 - Reads the arena center dynamically from `Workspace.BossArena.BossSpawn`. The target height is 60 studs above that part's Y coordinate.
 - Uses a single horizontal center request, a mass-scaled `ApplyImpulse` for vertical lift with a 1-stud capture window, and a bounded PD-controlled world-relative `VectorForce` that corrects toward the requested target height. `AlignOrientation` keeps the avatar upright. Read-only observers track `Anchored` changes on the root and other character parts and correlate them with the most recent E/R/F input. In V97, an additional buffered Heartbeat trace observes movement during the lift.
-- V97 sets `brolySkillsEnabled = false`: it sends no E/R/F combat skills, performs a six-second hold test after successful positioning, and then stops. Earlier versions use E -> R -> F only; no X/Palm or slot-equip input is sent.
-- Reads Broli's displayed HP after casts. When HP reaches zero or the boss model changes/disappears, the farm stops its current worker and the outer controller waits/rejoins for the next round.
+- V98 sets `brolySkillsEnabled = true` for one diagnostic sequence only: E -> R -> F once, then no further skill inputs. It remains in the PD hold until manual stop or a safety stop. No X/Palm or slot-equip input is sent.
+- Reads Broli's displayed HP after each cast. V98 disables automatic rejoin so the diagnostic cannot silently proceed into another round.
 - If a farm worker aborts for any reason other than a confirmed boss defeat/disappearance, the controller disarms. Restart it manually after checking the failure; it does not relaunch or rejoin automatically.
 - Temporary force/orientation objects are destroyed on stop, failure, defeat, or character replacement.
 - Kurama Unified Auto Boss Farm and Broly Unified Auto Farm are mutually exclusive.
@@ -35,16 +35,16 @@ Combat skills are disabled by default (`brolySkillsEnabled = false`). After a su
 - `ApplyImpulse`, `VectorForce`, and executor key input are client-side operations. The second account must verify that the lift and attacks replicate. A local log alone does not prove the server accepted the movement or damage.
 - The script does not guarantee damage immunity or that every E/R/F cast will damage Broli. The logs report confirmed HP changes when the displayed HP source is readable.
 
-### V97 diagnostic test procedure
+### V98 controlled E/R/F diagnostic procedure
 
-1. Stop all previous OG AFS executions before running V97.
-2. Run the pinned V97 loader below and confirm the panel header/startup log say **v97**.
-3. Enter Dimension 2 and enable **Broly Unified Auto Farm** in the Kurama tab.
+1. Stop all previous OG AFS executions before running V98.
+2. Run the pinned V98 loader below and confirm the panel header/startup log say **v98**.
+3. Enter Dimension 2 with health near full, then start **Broly Unified Auto Farm** from the Kurama tab or **Start Auto Farm** from the Broly tab.
 4. Do not touch movement controls. Keep other character-moving scripts disabled.
-5. Save the complete log from `BROLY AUTO FARM PREFLIGHT OK` through `BROLY AUTO CONTROLLER THREAD EXITED`.
-6. Prioritize all `BROLY V97` lines, plus pre-center, post-center, pre-impulse, ascent, capture, and hold samples.
-7. V97 does not send combat skills by default. If the lift succeeds, it performs a six-second hold-only test and suspends.
-8. Stop with **Stop Auto Farm** or the Kurama-tab toggle if needed. Do not manually anchor/unanchor the character.
+5. Wait for the lift and PD hold, then let the script send one E -> R -> F cycle. It will not repeat the skills.
+6. After the cycle, V98 holds position for observation. Save the log from `BROLY AUTO FARM HOLD START` onward, especially `BROLY AUTO FARM HIT/NO DAMAGE`, `BROLY ROOT ANCHORED CHANGE`, `BROLY CHARACTER PART ANCHORED CHANGE`, `BROLY PLAYER DAMAGE EVENT`, and `BROLY V98 HP SAFETY STOP`.
+7. Stop with **Stop Auto Farm** after collecting the observation. If the 60% starting-HP floor or another safety condition triggers first, the controller will suspend.
+8. Stopping removes the hold force and normal gravity resumes. Do not manually anchor/unanchor the character.
 
 ### v90 verification
 
@@ -55,17 +55,18 @@ V87 should pass the previous v86 failure point and log `BROLY AUTO CONTROLLER FI
 Use the version-specific pinned loader:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/8a397a35bf1668c67ee41e0bb6903d8eb1fbae84/loader_v97.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/a01a336a4cd95c5bc9a8196aff3948a92086230b/loader_v98.lua"))()
 ```
 
-The pinned loader uses immutable source commit:
+The V98 loader uses immutable source commit:
 
-9059bc37b7a741ea65d37993a6ffb975ba6dacf8
+b30a4ce8fa39e08c5479ba7953e4d4e25e36bb7c
 
-The default `loader.lua` also points to v97. Use `loader_v97.lua` to avoid stale executor caches.
+The default `loader.lua` also points to v98. Use `loader_v98.lua` to avoid stale executor caches.
 
 ## Previous releases
 
+- [OG AFS Panel v97](releases/v97/OG_AFS_Panel_v97.lua)
 - [OG AFS Panel v96](releases/v96/OG_AFS_Panel_v96.lua)
 - [OG AFS Panel v95](releases/v95/OG_AFS_Panel_v95.lua)
 - [OG AFS Panel v94](releases/v94/OG_AFS_Panel_v94.lua)

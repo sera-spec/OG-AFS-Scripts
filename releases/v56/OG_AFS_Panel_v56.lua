@@ -2661,7 +2661,7 @@ local function startBrolyLoop()
         -- derives X/Z from Broli, so his movement cannot pull the player around.
         local mapCenter = Vector3.new(0, 0, 0)
         local fixedPosition = mapCenter + Vector3.new(0, height, 0)
-        local fixedCFrame = CFrame.lookAt(fixedPosition, mapCenter)
+        local fixedCFrame = CFrame.lookAt(fixedPosition, mapCenter, Vector3.new(0, 0, -1))
 
         local function loopIsCurrent()
             return S.brolyLoopOn and S.brolyLoopGeneration == generation

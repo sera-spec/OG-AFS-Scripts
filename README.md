@@ -2,38 +2,45 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v74
+## Current release: v75
 
-Source: [OG AFS Panel v74](releases/v74/OG_AFS_Panel_v74.lua)
+Source: [OG AFS Panel v75](releases/v75/OG_AFS_Panel_v75.lua)
 
-v74 raises the default fixed arena-anchor height for the Broli E/R/F loop from 120 to **220 studs above the scanned arena plane**. The configurable range is now 25-300 studs; the prior 150-stud cap has been removed from the loop and idle-hold test.
+v75 adds a **passive normal-movement replication diagnostic** to investigate why the earlier elevated idle-hold test appeared airborne on the local screen but remained at the original position when viewed from another account.
 
-The v73 trace showed a 200×200×200 transparent, touch-enabled Block. A 220-stud anchor is a conservative local evasion test against the largest observed Ball volume, with additional vertical clearance above the scanned base plane. It does not cancel Broli's server-side attacks or guarantee immunity. The trace supplied for v73 was recorded near ground level, so the elevated anchor still needs a live test.
+The diagnostic does not teleport the player, set or clear Anchored, change CFrame, change velocity, alter WalkSpeed/JumpPower/JumpHeight, invoke remotes, or attempt to bypass server authority. It observes normal movement performed by the player using the game's controls and logs local position, displacement, movement input, velocity, Humanoid state, floor material, and Anchored state. It also probes network-ownership and ping APIs through protected calls; an unavailable result is not treated as proof of ownership.
 
-**Do not queue Palm Rotation X during the evasion test.** That action deliberately approaches Broli to about 6 studs and places the player back inside the observed danger zone.
+**Important limitation:** the script runs on the local client and cannot read the second client's character position or prove that the server received a movement update. The second account's live view is the independent comparison.
 
-All v73 damage-time Ball/HitPart geometry snapshots, compact damage-centered reports, and death-aware trace stop remain.
+### v75 test procedure
 
-### v74 test procedure
+1. Stop any older OG AFS execution, then run the v75 loader.
+2. Confirm the panel header and Logs say **v75**.
+3. Use a safe area away from Broly so incoming damage does not interrupt the test.
+4. Have the second account keep your avatar in view.
+5. Press **Start 15s Test**, then walk and jump normally using the game's controls for the full 15 seconds. Do not use executor teleports or movement scripts during this test.
+6. Compare the `BROLY REPLICATION SAMPLE` local positions with what the second account saw. Send the complete diagnostic output and state whether the other account saw your normal walking and jumping.
 
-1. Stop any older OG AFS execution, then run the pinned loader.
-2. Confirm the panel header and Logs say **v74**.
-3. Check the Height field is **220**. Leave it at 220 for the first test.
-4. Do not press **Palm Rotation X**.
-5. Press **Start E/R/F** and let it run while monitoring player HP.
-6. If damage still occurs, stop the loop and send the Logs output, especially `BROLY PLAYER DAMAGE EVENT`, `BROLY LOOP START`, and any `BROLY LOOP HIT` lines.
+Interpretation:
+- If both clients see normal walking/jumping, ordinary character movement is replicating; the previous anchored CFrame repositioning was likely local-only or rejected.
+- If the local position changes but the second client does not see the movement, there is a broader replication/authority issue to investigate.
+- If the local position does not change, the test did not capture actual movement input and should not be interpreted as a replication failure.
+
+The diagnostic result deliberately does not label replication as passed or failed because only another client can verify the remote view.
 
 ## Execute
 
-Use this loader command in the executor:
+Use the version-specific loader in the executor:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v74.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v75.lua"))()
 ```
 
 The loader pins the script to immutable source commit:
 
-`63e165129f074b20b08d9649742642ff0bca6894`
+`9765d3d0b58cd4a3fff7608b87ef8c309a0640c6`
+
+The default `loader.lua` also points to v75. The version-specific `loader_v75.lua` is preferred when bypassing stale executor caches.
 
 ## Previous releases
 

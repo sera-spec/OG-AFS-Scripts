@@ -2,45 +2,47 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v75
+## Current release: v76
 
-Source: [OG AFS Panel v75](releases/v75/OG_AFS_Panel_v75.lua)
+Source: [OG AFS Panel v76](releases/v76/OG_AFS_Panel_v76.lua)
 
-v75 adds a **passive normal-movement replication diagnostic** to investigate why the earlier elevated idle-hold test appeared airborne on the local screen but remained at the original position when viewed from another account.
+v76 retains the passive normal-movement replication test from v75 and adds a controlled **6-stud unanchored CFrame probe**.
 
-The diagnostic does not teleport the player, set or clear Anchored, change CFrame, change velocity, alter WalkSpeed/JumpPower/JumpHeight, invoke remotes, or attempt to bypass server authority. It observes normal movement performed by the player using the game's controls and logs local position, displacement, movement input, velocity, Humanoid state, floor material, and Anchored state. It also probes network-ownership and ping APIs through protected calls; an unavailable result is not treated as proof of ownership.
+The new **Nudge +6** button:
+- Requires a living character with an unanchored HumanoidRootPart.
+- Requests one 6-stud horizontal displacement relative to the character's current facing direction.
+- Leaves the root unanchored and does not modify velocity, WalkSpeed, JumpPower, JumpHeight, or AutoRotate.
+- Does not invoke remotes or change server scripts.
+- Observes the local position for 3 seconds and reports whether it remains near the requested target or drifts away.
 
-**Important limitation:** the script runs on the local client and cannot read the second client's character position or prove that the server received a movement update. The second account's live view is the independent comparison.
+**This is a client-side diagnostic, not proof of server acceptance.** The script cannot read another client's copy of your avatar. Have the second account watch the character during the nudge and report whether it visibly moves approximately 6 studs. A local position that remains at the target is not sufficient evidence by itself.
 
-### v75 test procedure
+### v76 test procedure
 
-1. Stop any older OG AFS execution, then run the v75 loader.
-2. Confirm the panel header and Logs say **v75**.
-3. Use a safe area away from Broly so incoming damage does not interrupt the test.
-4. Have the second account keep your avatar in view.
-5. Press **Start 15s Test**, then walk and jump normally using the game's controls for the full 15 seconds. Do not use executor teleports or movement scripts during this test.
-6. Compare the `BROLY REPLICATION SAMPLE` local positions with what the second account saw. Send the complete diagnostic output and state whether the other account saw your normal walking and jumping.
+1. Stop any older OG AFS execution and run the v76 loader.
+2. Confirm the panel header and Logs say **v76**.
+3. Test in a safe area, away from Broly, with the second account watching your avatar.
+4. Press **Nudge +6** once. Do not press it repeatedly.
+5. Check whether the second account sees one small horizontal step.
+6. Send the nudge diagnostic log lines and tell me what the second account saw.
 
-Interpretation:
-- If both clients see normal walking/jumping, ordinary character movement is replicating; the previous anchored CFrame repositioning was likely local-only or rejected.
-- If the local position changes but the second client does not see the movement, there is a broader replication/authority issue to investigate.
-- If the local position does not change, the test did not capture actual movement input and should not be interpreted as a replication failure.
+Do not use the v74 anchored idle hold during this test. Do not combine the nudge with E/R/F, Palm, other teleports, or movement scripts. If the second account does not see movement, do not repeat the test rapidly.
 
-The diagnostic result deliberately does not label replication as passed or failed because only another client can verify the remote view.
+The **Walk Test** remains available to confirm ordinary movement replication. The **Stop Test** button stops either active diagnostic monitor; it does not move the character back.
 
 ## Execute
 
-Use the version-specific loader in the executor:
+Use the version-specific loader:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v75.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v76.lua"))()
 ```
 
 The loader pins the script to immutable source commit:
 
-`9765d3d0b58cd4a3fff7608b87ef8c309a0640c6`
+772e8bfc49c024637ca2aa954de9821efc9c109d
 
-The default `loader.lua` also points to v75. The version-specific `loader_v75.lua` is preferred when bypassing stale executor caches.
+The default loader.lua also points to v76. Use loader_v76.lua when avoiding stale executor caches.
 
 ## Previous releases
 

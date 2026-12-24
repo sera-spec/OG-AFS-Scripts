@@ -2,34 +2,34 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v113 server-observable death-reset approach
+## Current release: v114 ground-contact and adaptive launch fixes
 
-Source: [OG AFS Panel v113](releases/v113/OG_AFS_Panel_v113.lua)
+Source: [OG AFS Panel v114](releases/v114/OG_AFS_Panel_v114.lua)
 
-Previous release: [OG AFS Panel v112](releases/v112/OG_AFS_Panel_v112.lua)
+Previous release: [OG AFS Panel v113](releases/v113/OG_AFS_Panel_v113.lua)
 
-Version loader: [loader_v113.lua](loader_v113.lua)
+Version loader: [loader_v114.lua](loader_v114.lua)
 
-V113 retains the pre-lift, client-side Broli movement lock and V112's strict Normal-mode ground checks. Normal Palm X clears the previous airborne state, descends to a floor point beneath the intended landing position, then requires four stable samples confirming a grounded Humanoid state, non-Air FloorMaterial, a ground raycast at standing clearance, and near-zero vertical velocity. It rechecks those conditions immediately before X; if contact is uncertain, X is skipped and the player returns overhead. The 0.3-second exit delay remains. For **200 Damage + Reset**, V113 removes the local-only CFrame teleport after the 200-damage threshold. It calculates a grounded approach point beside Broli and uses `Humanoid:MoveTo` with normal character movement, logging progress until the player is within attack range on the ground. If the approach does not complete, the script logs a timeout instead of pretending a local teleport succeeded. This makes the approach observable through normal player movement, but client code still cannot prove what the server-side boss AI has registered. Broli's skills remain enabled; the local movement freeze is not server-authoritative. Both modes retain automatic rejoin after boss defeat and natural player-death rejoin.
+V114 fixes two restart blockers found in runtime logs. First, Broli ground detection no longer trusts `Humanoid.FloorMaterial` as the only check when an NPC Humanoid exists. It raycasts beneath the live model, measures the model's lower bound against the hit surface, requires low vertical speed, and confirms three stable samples before applying the client-side movement freeze. The wait log reports the detected floor, state, hit instance, bottom gap, vertical speed, and sample count. Second, the launch clearance point remains near live Broli, but the allowed distance from `BossSpawn` now expands with Broli's measured offset and is capped at 420 studs instead of rejecting every position beyond a fixed 90 studs. The 200 Damage + Reset mode retains its 200 confirmed-damage threshold, grounded `Humanoid:MoveTo` death-reset approach, and automatic rejoin. Normal mode retains V112's strict ground verification for Palm X. Client-side movement changes are not server-authoritative, so logs can confirm local movement and geometry but cannot prove what the server-side boss AI has registered.
 
 Select the mode before enabling Auto Farm. The mode buttons are locked while the controller is armed, so stop Auto Farm before changing modes. The default remains **200 Damage + Reset** to preserve the prior default behavior.
 
-### V113 procedure
+### V114 procedure
 
 1. Stop older OG AFS executions.
-2. Run the pinned V113 loader below.
+2. Run the pinned V114 loader below.
 3. On the Broly tab, select **Normal | Verified Ground Palm X** for E/R/F plus strict ground-verified Palm X, or **200 Damage + Reset** for the 200-damage death-reset behavior.
-4. For the 200-damage reset, check for `BROLY V113 DEATH RESET MOVE START`, followed by movement samples and `BROLY V113 DEATH RESET MOVE ARRIVED`. For Normal mode, check for `BROLY V113 PALM GROUND CONFIRMED` before `BROLY V113 PALM CAST`.
+4. For the 200-damage reset, check for `BROLY V114 DEATH RESET MOVE START` and subsequent movement samples. A character defeat during the approach is also a successful trigger for the existing rejoin flow. For ground gating, check `BROLY V114 MOVEMENT FREEZE WAIT: measured ground contact not stable` for raycast diagnostics, followed by `BROLY V114 MOVEMENT FREEZE START` once three stable samples pass. Check for `BROLY V114 LIVE-BOSS CLEARANCE LAUNCH` to confirm the adaptive launch point.
 
 The local movement freeze may be overwritten by server replication. Broli can continue using skills and attacks. Normal mode removes only the script's intentional death approach and 200-damage reset.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/89f2b855ae354cc3c75c82bb62c617edb44b827c/loader_v113.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/d421bdbeb60a133a620b500bda0dbbce9953802a/loader_v114.lua"))()
 ```
 
 ### Pinned V113 loader
 
-[loader_v113.lua](loader_v113.lua)
+[loader_v114.lua](loader_v114.lua)
 
 ## v90 verification
 
@@ -37,7 +37,7 @@ V87 should pass the previous v86 failure point and log `BROLY AUTO CONTROLLER FI
 
 ## Execute
 
-Use the pinned version loader above to avoid stale executor caches. The default `loader.lua` also points to V113.
+Use the pinned version loader above to avoid stale executor caches. The default `loader.lua` also points to V114.
 
 
 ## Previous releases

@@ -2,13 +2,14 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: V120 Palm Damage Reset
+## Current release: V121 Palm Opener Fix
 
-**V120 contains four tabs: Kurama, Broly, Fruits, and Logs.** It builds on V119's skill-anchor handling and enables Palm Rotation X in Damage Reset mode to accelerate the 200-damage threshold.
+**V121 contains four tabs: Kurama, Broly, Fruits, and Logs.** It builds on V120's Palm-enabled Damage Reset and corrects the inefficient opening Palm attempts against moving Broli.
 
-- Source: [OG AFS Panel V120 Palm Damage Reset](releases/v120/OG_AFS_Panel_v120.lua)
-- Version loader: [loader_v120.lua](loader_v120.lua)
-- Previous release: [OG AFS Panel V119 Skill-Anchor Hold](releases/v119/OG_AFS_Panel_v119.lua)
+- Source: [OG AFS Panel V121 Palm Opener Fix](releases/v121/OG_AFS_Panel_v121.lua)
+- Version loader: [loader_v121.lua](loader_v121.lua)
+- Previous release: [OG AFS Panel V120 Palm Damage Reset](releases/v120/OG_AFS_Panel_v120.lua)
+- Previous skill-anchor release: [OG AFS Panel V119 Skill-Anchor Hold](releases/v119/OG_AFS_Panel_v119.lua)
 - Previous Safe-Distance release: [OG AFS Panel V118 Safe-Distance](releases/v118/OG_AFS_Panel_v118.lua)
 - Previous physics build: [OG AFS Panel V117 Physics Hold](releases/v117/OG_AFS_Panel_v117.lua)
 - Previous focused build: [OG AFS Panel V116 Focused](releases/v116/OG_AFS_Panel_v116.lua)
@@ -18,7 +19,7 @@ Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**
 - **Kurama:** unified join/fight/repeat controller, Palm Rotation, aerial E/R/F burst, cooldown detection, session metrics, and join/power scans.
 - **Broly:** Auto Farm, 200 Damage + Reset and Normal modes, automatic join/rejoin, overhead E/R/F/T rotation, Palm X in both modes, compact boss-status scan, and player HP/damage logs.
 - **Broly Safe-Distance changes:** launch-point clearance is at least 150 horizontal studs from live Broli and never closer than the player's initial live-boss distance. Launch positioning uses Humanoid MoveTo. The controller skips the ineffective client-only Broli freeze. The overhead hold uses ApplyImpulse plus VectorForce while the character is unanchored.
-- **Damage Reset mode:** rotates overhead E, R, F, then T and uses Palm Rotation X whenever its cooldown is ready. Damage from Palm X contributes to the same 200-damage counter. Palm uses a close melee approach and returns to overhead hold after its cast/cooldown window, so this mode intentionally accepts brief close-range exposure in exchange for faster damage. At 200 confirmed damage, it performs the existing grounded Humanoid death-reset approach.
+- **Damage Reset mode:** rotates overhead E, R, F, then T and uses Palm Rotation X whenever its cooldown is ready. It runs one full overhead E/R/F/T cycle before the first Palm attempt. After a missed melee approach it retargets Broli's current position up to three times, then waits six seconds before retrying instead of repeatedly interrupting the skill loop. Damage from Palm X contributes to the same 200-damage counter. Palm uses a close melee approach and returns to overhead hold after its cast/cooldown window, so this mode intentionally accepts brief close-range exposure in exchange for faster damage. At 200 confirmed damage, it performs the existing grounded Humanoid death-reset approach.
 - **Skill-anchor handling:** if a skill temporarily anchors the player's HumanoidRootPart, V119 pauses VectorForce without stopping the worker. It continues validating horizontal and vertical drift, and resumes VectorForce after the game unanchors the character.
 - **Normal mode:** retains the verified grounded Palm X approach. The unanchored physics hold is re-enabled to recover overhead afterward, with stronger horizontal recovery and additional horizontal-force telemetry.
 - **Fruits:** automatic collection, one-time collection, nearest-fruit teleport, scan, interval, and maximum-distance settings.
@@ -26,22 +27,23 @@ Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**
 
 The old Broly model/interaction/arena-geometry reconnaissance, deep AoE trace, damage-surface inventory, and standalone local-freeze, idle-hold, replication, nudge, and vertical-lift experiments remain removed. Training, quests, cases, dimension travel, ESP, graphics optimizer, and spawned-mob grinder systems are not included. Fruit collection pauses while Kurama or Broly automation owns character movement.
 
-**Physics limitation:** An unanchored VectorForce cannot guarantee immunity from server-side attacks or guarantee that the game accepts every client physics update. Palm X intentionally moves close to Broli in Damage Reset mode, which increases exposure to boss attacks. If the game leaves the character anchored at an unsafe position, the drift checks can still stop the worker. V120 has static source and loader verification only; it has not been runtime-tested in Roblox.
+**Physics limitation:** An unanchored VectorForce cannot guarantee immunity from server-side attacks or guarantee that the game accepts every client physics update. Palm X intentionally moves close to Broli in Damage Reset mode, which increases exposure to boss attacks. If the game leaves the character anchored at an unsafe position, the drift checks can still stop the worker. V121 has static source and loader verification only; it has not been runtime-tested in Roblox.
 
-### Run V120 Palm Damage Reset
+### Run V121 Palm Opener Fix
 
 1. Stop any older OG AFS execution.
-2. Run the pinned V120 loader below.
+2. Run the pinned V121 loader below.
 3. Use the four navigation tabs. The default panel opens on Kurama.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/82f60b291abdfee965b2bf16ae3873451aba1a05/loader_v120.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/d509879d6ff1a51e87139638d2eaa6b23059f133/loader_v121.lua"))()
 ```
 
-The default `loader.lua` also points to V120 Palm Damage Reset. To use V119 without Palm X in Damage Reset, run the pinned [V119 loader](loader_v119.lua).
+The default `loader.lua` also points to V121 Palm Opener Fix. To use V120's original Palm behavior, run the pinned [V120 loader](loader_v120.lua).
 
 ## Previous releases
 
+- [OG AFS Panel V120 Palm Damage Reset](releases/v120/OG_AFS_Panel_v120.lua)
 - [OG AFS Panel V119 Skill-Anchor Hold](releases/v119/OG_AFS_Panel_v119.lua)
 - [OG AFS Panel V118 Safe-Distance](releases/v118/OG_AFS_Panel_v118.lua)
 - [OG AFS Panel V117 Physics Hold](releases/v117/OG_AFS_Panel_v117.lua)

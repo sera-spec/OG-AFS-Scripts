@@ -3279,12 +3279,25 @@ local function startBrolyAoETrace()
                 props = {"Position", "BlastRadius", "BlastPressure", "DestroyJointRadiusPercent"}
             end
         end)
+        local lastTargetPosition = brolyTraceObjectPosition(object)
+        local lastTargetMoveLogAt = os.clock()
         for _, propertyName in ipairs(props) do
             local propertyOK, propertyConnection = pcall(function()
                 return object:GetPropertyChangedSignal(propertyName):Connect(function()
-                    if trace.active then
-                        recordTargetEvent(object, targetLabel, propertyName .. " changed")
+                    if not trace.active then return end
+                    if propertyName == "CFrame" then
+                        local currentPosition = brolyTraceObjectPosition(object)
+                        if currentPosition and lastTargetPosition then
+                            local moved = (currentPosition - lastTargetPosition).Magnitude
+                            local now = os.clock()
+                            lastTargetPosition = currentPosition
+                            if moved < 2 and (moved < 0.5 or now - lastTargetMoveLogAt < 0.20) then
+                                return
+                            end
+                            lastTargetMoveLogAt = now
+                        end
                     end
+                    recordTargetEvent(object, targetLabel, propertyName .. " changed")
                 end)
             end)
             if propertyOK then addConnection(propertyConnection) end

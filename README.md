@@ -2,50 +2,54 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v101 200-damage Palm Rotation death-reset farm
+## Current release: v102 Palm melee + camera-aim farm
 
-Source: [OG AFS Panel v101](releases/v101/OG_AFS_Panel_v101.lua)
+Source: [OG AFS Panel v102](releases/v102/OG_AFS_Panel_v102.lua)
 
-Previous release: [OG AFS Panel v100](releases/v100/OG_AFS_Panel_v100.lua)
+Previous release: [OG AFS Panel v101](releases/v101/OG_AFS_Panel_v101.lua)
 
-Version loader: [loader_v101.lua](loader_v101.lua)
+Version loader: [loader_v102.lua](loader_v102.lua)
 
-V101 builds on V100's overhead positioning and automatic rejoin. It equips slot 5, casts Palm Rotation with X on a cooldown, and continues the E -> R -> F rotation. It accumulates observed Broli HP loss until at least **200 damage** is confirmed.
+V102 keeps V101's 200-damage-per-life threshold, death-reset attempt, respawn detection, and automatic arena rejoin. It corrects Palm Rotation X by treating it as a melee skill instead of casting it from overhead.
 
-When the threshold is reached, the worker stops the overhead hold, moves the unanchored character beside the live boss, and waits for Broli to defeat the character. After the server produces a new living character, the controller rejoins and starts a fresh overhead positioning sequence. The new character's CFrame is set again, so the downward-facing orientation is not assumed to persist across respawns.
+When X becomes available, the controller temporarily unanchors the character, moves within approximately 4 studs of live Broli, faces the boss, sends X, and waits for the configured cast delay. It then returns to the overhead position, re-anchors, and resumes E -> R -> F. Palm damage observed during the cast is added to the same 200-damage total.
 
-The death-reset step is best-effort. It depends on the client-side position change being accepted by the server and Broli actually dealing lethal damage. If the game rejects the move or the boss does not attack, the controller waits rather than silently starting another damage cycle.
+V102 also takes control of the local camera during the farm. It uses a Scriptable camera aimed at Broli's live root and refreshes the view during the overhead hold and melee cast. The original camera type, subject, CFrame, and focus are restored when the loop stops.
+
+Camera and character movement are client-side. A sent X key does not prove the server accepted the skill, and a local camera lock does not guarantee the game's server-side targeting or damage validation.
 
 ### Broly unified auto farm
 
 - Start it from **Kurama tab > Broly Unified Auto Farm**, or from **Broly tab > Start Auto Farm**.
 - Requires the player to be in Dimension 2. It does not automatically switch dimensions.
 - Uses the native `Workspace.BossArena.ClickBox.Prompt` join flow and confirms arena proximity through `Workspace.BossArena.PlayerSpawn`.
-- Reads the arena center dynamically from `Workspace.BossArena.BossSpawn`, lifts to 60 studs above it, and holds the avatar facing straight down.
-- Equips slot 5 and sends Palm Rotation X on a 12-second cooldown, alongside the existing E -> R -> F rotation.
-- Accumulates decreases in the displayed Broli HP value. The target is 200 total observed damage per life, not 200 damage per individual skill.
+- Reads the arena center dynamically from `Workspace.BossArena.BossSpawn`, lifts to 60 studs above it, and holds the avatar facing the live Broli root.
+- Keeps E -> R -> F in the anchored overhead position.
+- When X is ready, moves to melee range, faces Broli, sends Palm Rotation, waits for the cast delay, then restores overhead positioning.
+- Tracks the camera independently of avatar orientation and restores the original camera settings on stop.
+- Accumulates decreases in the displayed Broli HP value. The target is 200 total observed damage per life, including damage observed after Palm Rotation.
 - At the target, it teleports beside Broli and waits for a server-recognized player defeat. It then waits for a new character, rejoins, and repeats.
 - If Broli dies before the 200-damage target, the existing next-round rejoin flow remains active.
-- Manual Stop remains available. Anchoring and CFrame changes are client-side and do not guarantee server acceptance, damage, or immunity.
+- Manual Stop remains available. Client-side CFrame changes do not guarantee server acceptance, damage, or immunity.
 
-### V101 procedure
+### V102 procedure
 
 1. Stop all previous OG AFS executions.
-2. Run the pinned V101 loader below and confirm the panel header/startup log says **v101**.
+2. Run the pinned V102 loader below and confirm the loader reports **v102**.
 3. Enter Dimension 2 with sufficient health, then enable **Broly Unified Auto Farm**.
-4. Check for `BROLY V101 EQUIP`, `BROLY V101 PALM ROTATION`, `BROLY V101 DAMAGE SAMPLE`, and `BROLY V101 DEATH RESET` logs.
-5. Confirm the server kills the character after the threshold, then check for `BROLY AUTO CONTROLLER: respawn ready`, a new native join confirmation, and a fresh overhead hold.
-6. If the character stays alive beside Broli, the server did not complete the reset. Stop the controller and inspect the logs rather than letting it run indefinitely.
+4. Check for `BROLY V102 CAMERA AIM`, `BROLY V102 PALM MELEE APPROACH`, `BROLY V102 PALM MELEE CAST`, `BROLY V102 PALM RESULT`, and `BROLY V102 PALM RETURN`.
+5. Confirm that the camera centers Broli during the overhead loop and that X is sent only after the melee approach.
+6. Check that E/R/F resumes overhead after Palm Rotation. The 200-damage death-reset and rejoin flow should remain unchanged.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/256a4f29ce4be529d361b3a2aa8e78ef895a1425/loader_v101.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/fc23ccbcca3805d4c2686688d981cbe1cafb8431/loader_v102.lua"))()
 ```
 
-### Pinned V101 loader
+### Pinned V102 loader
 
-[loader_v101.lua](loader_v101.lua)
+[loader_v102.lua](loader_v102.lua)
 
-### v90 verification
+## v90 verification
 
 V87 should pass the previous v86 failure point and log `BROLY AUTO CONTROLLER FIRST TICK RESULT` with the player's `PlayerSpawn` distance and live-Broli status. If outside the arena, it should proceed to `BROLY JOIN ATTEMPT ENTERED` and `BROLY JOIN APPROACH`. A `TICK ERROR`, `FATAL ERROR`, or `SCHEDULE ERROR` line still identifies any later failing stage.
 

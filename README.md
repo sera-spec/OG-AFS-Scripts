@@ -2,27 +2,28 @@
 
 This repository hosts versioned OG AFS client-side scripts.
 
-## Current release: v58
+## Current release: v59
 
-Source: [OG AFS Panel v58](releases/v58/OG_AFS_Panel_v58.lua)
+Source: [OG AFS Panel v59](releases/v59/OG_AFS_Panel_v59.lua)
 
-v58 updates the Dimension 2 Broli fixed-position controller using the v57 arena scan:
+v59 adds event-based player damage diagnostics for the Dimension 2 Broli controller:
 
-- Fixed horizontal anchor: X=-1639.40, Z=-2034.91. These coordinates are supported by BossSpawn and the main arena structure.
-- Combat-plane reference Y=860.15, taken from the scanned live Broli root. This is provisional and is not claimed to be the exact floor elevation.
-- Default height offset: 120 studs, giving player anchor Y=980.15.
-- E/R/F remains stationary and faces straight down, independent of Broli movement.
-- Manual Palm Rotation X still approaches Broli, casts, then returns to the fixed anchor.
-- The read-only Scan Arena XYZ diagnostic remains available.
-- No HP percentage cutoff. Manual Stop and existing hard stops remain.
-- Existing Kurama and other systems are preserved.
+- The full E/R/F loop automatically monitors the local Humanoid's health.
+- Every health-loss event logs the amount lost, elapsed time, current combat phase, anchored state, player position, Broli distance and position, and Humanoid state.
+- One-second snapshots provide context even when no damage event occurs.
+- The Broly tab's manual monitor records the same details for 15 seconds when the E/R/F loop is off.
+- Stop messages distinguish defeat, character replacement, missing Humanoid, and missing HumanoidRootPart.
+- The fixed-anchor status message now correctly describes the arena coordinates instead of saying world origin.
+- Existing scanner, E/R/F behavior, manual Palm X, Kurama features, and other systems are retained.
 
-The arena bounds' geometric center was deliberately not used because tall decorative geometry distorts it. The fixed X/Z uses BossSpawn and the main arena structure. The Y reference is provisional; test whether the player is positioned 120 studs above the active combat plane. If the vertical level is wrong, adjust only the base Y reference.
+The diagnostics do not grant invulnerability or bypass the game's damage validation. They are intended to establish whether damage correlates with a skill phase, position, or distance from Broli.
 
-Loader pins v58 to immutable source commit:
-`bcb6cfb1a44b972891ad59248aa4bc0c6a502ace`
+Loader pins v59 to immutable source commit:
+`1fe976f74e39792f1502ac8d20d7c2b13dedcd59`
 
 ## Previous releases
+
+- [OG AFS Panel v58](releases/v58/OG_AFS_Panel_v58.lua)
 
 - [OG AFS Panel v57](releases/v57/OG_AFS_Panel_v57.lua)
 - [OG AFS Panel v56](releases/v56/OG_AFS_Panel_v56.lua)

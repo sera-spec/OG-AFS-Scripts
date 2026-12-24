@@ -8432,7 +8432,7 @@ local function buildUI()
     round(mark, 4)
     label(header, "OG AFS", 38, 0, 70, 38, 14, T.text, true)
     local page = label(header, "Home", 112, 0, 160, 38, 11, T.muted)
-    label(header, "v71", 278, 0, 70, 38, 10, T.hot, true)
+    label(header, "v72", 278, 0, 70, 38, 10, T.hot, true)
 
     local pill = button(sg, "OG AFS", 0, 0, 96, 36, nil, true)
     pill.Position = UDim2.new(0, 12, 0.3, 0)

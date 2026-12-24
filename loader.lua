@@ -1,5 +1,5 @@
 -- OG AFS pinned loader v90
--- Loads the immutable v88 source revision.
+-- Loads the immutable v90 source revision.
 
 local SCRIPT_URL = "https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/b77cfcd1b95d2d3f1261d8c4f40449dc405fba45/releases/v90/OG_AFS_Panel_v90.lua"
 

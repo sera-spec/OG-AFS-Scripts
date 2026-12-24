@@ -2976,9 +2976,9 @@ local function finishBrolyAoETrace(trace, reason)
     trace.connections = {}
     if S.brolyAoETrace == trace then S.brolyAoETrace = nil end
     addLog(string.format(
-        "BROLY AOE TRACE END: reason=%s | duration=%.2fs | damageEvents=%d | animations=%d | effectCandidates=%d",
+        "BROLY AOE TRACE END: reason=%s | duration=%.2fs | damageEvents=%d | animations=%d | HitParts=%d | characterTouches=%d",
         tostring(reason or "stopped"), os.clock() - trace.startedAt,
-        trace.damageEvents, trace.animationCount, trace.effectCount
+        trace.damageEvents, trace.animationCount, trace.hitPartCount or 0, trace.touchEvents or 0
     ))
 end
 

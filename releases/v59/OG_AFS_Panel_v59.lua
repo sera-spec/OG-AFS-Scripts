@@ -5828,8 +5828,20 @@ local function shutdown()
     S.brolyLoopPhase = "OFF"
     S.brolyPalmRequest = false
     S.brolyLoopGeneration = (tonumber(S.brolyLoopGeneration) or 0) + 1
-    restoreBrolyLoopPlayer()
-    stopBrolyDamageMonitor("panel shutdown")
+    local brolyRestore = S.brolyLoopRestore
+    S.brolyLoopRestore = nil
+    if brolyRestore and type(brolyRestore.restore) == "function" then
+        pcall(brolyRestore.restore)
+    end
+    local damageMonitor = S.brolyDamageMonitor
+    S.brolyDamageMonitor = nil
+    if damageMonitor then
+        damageMonitor.active = false
+        if damageMonitor.connection then
+            pcall(function() damageMonitor.connection:Disconnect() end)
+            damageMonitor.connection = nil
+        end
+    end
     if GFX.active or next(GFX.originals) ~= nil then gfxRestore(false) end
     S.farmOn, S.boomOn, S.questAuto, S.caseAuto, S.fruitAuto, S.mobAuto, S.kuramaAuto, S.kuramaAutoJoin, S.espOn = false, false, false, false, false, false, false, false, false
     S.kuramaRepeatPending, S.kuramaJoinedAwaitingBoss = false, false

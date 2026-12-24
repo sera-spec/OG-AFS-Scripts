@@ -5518,7 +5518,7 @@ local function startBrolyLoop()
         Vector3.new(0,1,0)
     )
     local posOK,posErr=pcall(function()
-        if horizontalOffset>0.75 then root.CFrame=upright end
+        root.CFrame=upright
         humanoid.AutoRotate=false
     end)
     if not posOK then stopBrolyLoop("arena centering failed: "..tostring(posErr)); return false end

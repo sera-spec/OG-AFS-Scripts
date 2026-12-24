@@ -5729,7 +5729,7 @@ S.startBrolyCombatFreeze = function(boss)
         if boundsOK and boundsCFrame and boundsSize then
             local modelBottomY = boundsCFrame.Position.Y - boundsSize.Y * 0.5
             bottomGap = modelBottomY - groundHit.Position.Y
-            grounded = bottomGap >= -2.5 and bottomGap <= 3.5 and verticalSpeed <= 4
+            grounded = bottomGap >= -5.0 and bottomGap <= 3.5 and verticalSpeed <= 4
         end
     end
     if S.brolyCombatFreezeGroundBoss ~= boss then

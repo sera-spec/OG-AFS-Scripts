@@ -2,13 +2,13 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v94
+## Current release: v95
 
-Source: [OG AFS Panel v94](releases/v94/OG_AFS_Panel_v94.lua)
+Source: [OG AFS Panel v95](releases/v95/OG_AFS_Panel_v95.lua)
 
-Version loader: [loader_v94.lua](loader_v94.lua)
+Version loader: [loader_v95.lua](loader_v95.lua)
 
-v94 addresses the failures observed in v93. The lift still targets 60 studs above BossSpawn and captures while ascending. The hold now uses bounded vertical proportional-derivative (PD) feedback, not gravity compensation alone, so it can correct residual downward velocity and altitude error. The controller also suspends after any farm worker abort, including anchoring changes, excessive drift, or player defeat. It will not repeatedly launch after a failed hold. Only a detected boss defeat/disappearance schedules the next-round join.
+v95 retains v94's bounded vertical PD hold and post-failure suspension. It adds read-only `HumanoidRootPart.Anchored` transition diagnostics: timestamp, controller phase, position, velocity, active hold force, and other anchored character parts. This identifies whether the root becomes anchored during a skill input or another game/system event. It does not force the root to unanchor or bypass game-controlled state changes.
 
 ### Broly unified auto farm
 
@@ -17,7 +17,7 @@ v94 addresses the failures observed in v93. The lift still targets 60 studs abov
 - Prefers the observed `Workspace.BossArena.ClickBox.Prompt` native join prompt. It approaches the ClickBox, sends the normal E interaction, then uses `fireproximityprompt` only as a fallback when available.
 - Confirms joining only after the player is within the verified `Workspace.BossArena.PlayerSpawn` proximity range. It does not equip slot 5.
 - Reads the arena center dynamically from `Workspace.BossArena.BossSpawn`. The target height is 60 studs above that part's Y coordinate.
-- Uses a single horizontal center request, a mass-scaled `ApplyImpulse` for vertical lift, a bounded PD-controlled world-relative `VectorForce` for vertical hold, and `AlignOrientation` to keep the avatar upright.
+- Uses a single horizontal center request, a mass-scaled `ApplyImpulse` for vertical lift, a bounded PD-controlled world-relative `VectorForce` for vertical hold, and `AlignOrientation` to keep the avatar upright. A read-only property-change observer records anchoring transitions.
 - Repeats E -> R -> F only. No X/Palm or slot-equip input is sent.
 - Reads Broli's displayed HP after casts. When HP reaches zero or the boss model changes/disappears, the farm stops its current worker and the outer controller waits/rejoins for the next round.
 - If a farm worker aborts for any reason other than a confirmed boss defeat/disappearance, the controller disarms. Restart it manually after checking the failure; it does not relaunch or rejoin automatically.
@@ -33,12 +33,12 @@ v94 addresses the failures observed in v93. The lift still targets 60 studs abov
 
 ### First test procedure
 
-1. Stop older OG AFS executions and run the pinned v94 loader below.
-2. Confirm the panel header and startup log say **v94**.
+1. Stop the previous OG AFS execution and run the pinned v95 loader below.
+2. Confirm the panel header and startup log say **v95**.
 3. Enter Dimension 2. Enable **Broly Unified Auto Farm** in the Kurama tab.
-4. Watch for `BROLY AUTO FARM LIFT TARGET CAPTURE`, `BROLY AUTO FARM HOLD START`, and `BROLY AUTO FARM HOLD SAMPLE`.
-5. Confirm the HOLD SAMPLE altitude error and vertical velocity are being corrected. The controller should suspend after an abort instead of starting another lift.
-6. Treat E/R/F as successful only when the log reports `BROLY AUTO FARM HIT` and the displayed Broli HP decreases.
+4. Watch for `BROLY AUTO FARM HOLD SAMPLE` and `BROLY ROOT ANCHORED CHANGE`.
+5. If it stops, capture the first `BROLY ROOT ANCHORED CHANGE` entry. Its phase, position, velocity, and anchored-parts list are the key diagnostics.
+6. Do not manually unanchor the root or repeatedly restart the controller while diagnosing this event.
 7. Use **Stop Auto Farm** or switch off the Kurama-tab toggle to stop the controller.
 
 ### v90 verification
@@ -50,17 +50,18 @@ V87 should pass the previous v86 failure point and log `BROLY AUTO CONTROLLER FI
 Use the version-specific pinned loader:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/1b8b90a5a9ded2c5f0f63ebe718f85704b5d2660/loader_v94.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/60b9fddc1bfc8105b7d9a305b409642c818278b0/loader_v95.lua"))()
 ```
 
 The pinned loader uses immutable source commit:
 
-209bb37a921a8596beec743600677c05b44ae783
+97816870338b848ec74c0ec89f260a890be6b27b
 
-The default `loader.lua` also points to v94. Use `loader_v94.lua` to avoid stale executor caches.
+The default `loader.lua` also points to v95. Use `loader_v95.lua` to avoid stale executor caches.
 
 ## Previous releases
 
+- [OG AFS Panel v94](releases/v94/OG_AFS_Panel_v94.lua)
 - [OG AFS Panel v93](releases/v93/OG_AFS_Panel_v93.lua)
 - [OG AFS Panel v86](releases/v86/OG_AFS_Panel_v86.lua)
 

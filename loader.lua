@@ -4,7 +4,7 @@
 
 print("[OG AFS Loader v116 Focused] starting")
 
-local SCRIPT_URL = "https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/216a905a02ae67d4c2fb60fd2b74fedb658fa616/releases/v116/OG_AFS_Panel_v116.lua"
+local SCRIPT_URL = "https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/5b4163780b8cdde4efa6b189c8ba73154e82646d/releases/v116/OG_AFS_Panel_v116.lua"
 
 local ok, source = pcall(function()
     return game:HttpGet(SCRIPT_URL)

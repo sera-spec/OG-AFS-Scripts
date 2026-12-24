@@ -2,11 +2,11 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v89
+## Current release: v90
 
-Source: [OG AFS Panel v89](releases/v89/OG_AFS_Panel_v89.lua)
+Source: [OG AFS Panel v90](releases/v90/OG_AFS_Panel_v90.lua)
 
-v89 fixes the Broly native-join lock handling. Join attempts now record an owner ID and start time, release the lock even if the join routine throws, and reclaim a lock only when it has no timestamp or has remained active for more than 15 seconds. Active attempts are logged with their age instead of being silently treated as a new failure. The v88 helper initialization fix and v86 startup tracing remain.
+v90 fixes two syntax errors introduced in v89's join wrapper that prevented the source from compiling. It retains the join lock timestamp, attempt ID, guaranteed lock release after protected execution, and stale-lock recovery. The v88 helper initialization fix and v86 startup tracing remain. The v90 loader prints separate download, compile, and execution-stage messages.
 
 ### Broly unified auto farm
 
@@ -31,15 +31,15 @@ v89 fixes the Broly native-join lock handling. Join attempts now record an owner
 
 ### First test procedure
 
-1. Stop older OG AFS executions and run the v89 loader.
-2. Confirm the panel header and startup log say **v89**.
+1. Stop older OG AFS executions and run the v90 loader.
+2. Confirm the panel header and startup log say **v90**.
 3. Enter Dimension 2. Enable **Broly Unified Auto Farm** in the Kurama tab.
 4. Watch the Logs for `BROLY JOIN APPROACH`, `BROLY JOIN CONFIRMED`, `BROLY AUTO FARM LIFT START`, `LIFT APEX`, `HOLD START`, and `CAST`.
 5. Have the second account verify that your avatar reaches the target above `BossSpawn`, stays upright, and remains near the target while E -> R -> F repeats.
 6. After a defeat, check for `BROLY AUTO FARM HIT`, `boss HP reached zero`, and another `BROLY JOIN` sequence.
 7. Use **Stop Auto Farm** or switch off the Kurama-tab toggle to stop the controller.
 
-### v89 verification
+### v90 verification
 
 V87 should pass the previous v86 failure point and log `BROLY AUTO CONTROLLER FIRST TICK RESULT` with the player's `PlayerSpawn` distance and live-Broli status. If outside the arena, it should proceed to `BROLY JOIN ATTEMPT ENTERED` and `BROLY JOIN APPROACH`. A `TICK ERROR`, `FATAL ERROR`, or `SCHEDULE ERROR` line still identifies any later failing stage.
 
@@ -48,14 +48,14 @@ V87 should pass the previous v86 failure point and log `BROLY AUTO CONTROLLER FI
 Use the version-specific pinned loader:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v89.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v90.lua"))()
 ```
 
 The pinned loader uses immutable source commit:
 
 4f6da6e49568c001368a72c39f385de11cf5dec0
 
-The default `loader.lua` also points to v89. Use `loader_v89.lua` to avoid stale executor caches.
+The default `loader.lua` also points to v90. Use `loader_v90.lua` to avoid stale executor caches.
 
 ## Previous releases
 

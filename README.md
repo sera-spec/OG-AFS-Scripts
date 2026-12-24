@@ -60,7 +60,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scri
 
 The V98 loader uses immutable source commit:
 
-b30a4ce8fa39e08c5479ba7953e4d4e25e36bb7c
+b30a4ce8fa39e08c5479ba7953e4d4e25e36bb7cc
 
 The default `loader.lua` also points to v98. Use `loader_v98.lua` to avoid stale executor caches.
 

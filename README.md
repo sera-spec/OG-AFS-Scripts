@@ -2,17 +2,19 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v98 controlled combat diagnostic
+## Current release: v99 overhead E/R/F farm
 
-Source: [OG AFS Panel v98](releases/v98/OG_AFS_Panel_v98.lua)
+Source: [OG AFS Panel v99](releases/v99/OG_AFS_Panel_v99.lua)
 
 Previous V97 original upload retained: [OG AFS Panel v97](releases/OG_AFS_Panel_v97.lua)
 
-Version loader: [loader_v98.lua](loader_v98.lua)
+Version loader: [loader_v99.lua](loader_v99.lua)
 
-V98 is a **controlled combat diagnostic**, not a production farm release. It preserves V97's lift, one-stud capture, requested-height PD hold, and buffered per-frame movement trace. It enables E/R/F for exactly one sequence, then remains in the hold for observation. It does not repeat the skills or automatically rejoin after the test round.
+V99 is the continuous overhead E/R/F build. It preserves the V98 native join and verified lift, then switches to a fixed CFrame hold at **60 studs above BossSpawn**, with the avatar facing straight down. The character is intentionally anchored during the attack loop, and the script reasserts the overhead position and facing between skill inputs to resist knockback.
 
-The health safety floor is 60% of the player's HP at the start of the run. The loop stops if HP reaches or falls below that floor, if the root becomes anchored, if horizontal drift exceeds 35 studs, if the character/dimension/boss/hold objects become invalid, or when Stop is pressed. Stopping destroys the temporary hold force, so normal gravity resumes. This is not damage immunity. Training, mob, case, and fruit automation loops include Broly-active guards; stop other movement scripts and avoid movement input during the test.
+HP monitoring begins before centering and lift. The run stops at 60% of starting HP, if horizontal displacement exceeds 35 studs, vertical displacement exceeds 25 studs, if character/dimension/boss checks fail, or when Stop is pressed. On stop, the original Anchored state is restored and velocities are zeroed. Automatic rejoin is disabled.
+
+Anchoring and CFrame updates are client-side operations. This does not guarantee server-side positioning, damage immunity, or that the game will accept every skill while anchored. Verify replication and attack damage before treating this as a reliable farm.
 
 ### Broly unified auto farm
 
@@ -21,9 +23,9 @@ The health safety floor is 60% of the player's HP at the start of the run. The l
 - Prefers the observed `Workspace.BossArena.ClickBox.Prompt` native join prompt. It approaches the ClickBox, sends the normal E interaction, then uses `fireproximityprompt` only as a fallback when available.
 - Confirms joining only after the player is within the verified `Workspace.BossArena.PlayerSpawn` proximity range. It does not equip slot 5.
 - Reads the arena center dynamically from `Workspace.BossArena.BossSpawn`. The target height is 60 studs above that part's Y coordinate.
-- Uses a single horizontal center request, a mass-scaled `ApplyImpulse` for vertical lift with a 1-stud capture window, and a bounded PD-controlled world-relative `VectorForce` that corrects toward the requested target height. `AlignOrientation` keeps the avatar upright. Read-only observers track `Anchored` changes on the root and other character parts and correlate them with the most recent E/R/F input. In V97, an additional buffered Heartbeat trace observes movement during the lift.
-- V98 sets `brolySkillsEnabled = true` for one diagnostic sequence only: E -> R -> F once, then no further skill inputs. It remains in the PD hold until manual stop or a safety stop. No X/Palm or slot-equip input is sent.
-- Reads Broli's displayed HP after each cast. V98 disables automatic rejoin so the diagnostic cannot silently proceed into another round.
+- Uses the verified mass-scaled `ApplyImpulse` lift with a 1-stud capture window. After capture, V99 anchors the avatar at BossSpawn+60 and faces directly down. It reasserts the fixed overhead CFrame between inputs and records root/character Anchored changes.
+- V99 sets `brolySkillsEnabled = true` and continuously repeats E -> R -> F at the existing 0.45-second inter-key gap. No X/Palm or slot-equip input is sent.
+- Reads Broli's displayed HP after each cast. V99 disables automatic rejoin after the current Broli is defeated.
 - If a farm worker aborts for any reason other than a confirmed boss defeat/disappearance, the controller disarms. Restart it manually after checking the failure; it does not relaunch or rejoin automatically.
 - Temporary force/orientation objects are destroyed on stop, failure, defeat, or character replacement.
 - Kurama Unified Auto Boss Farm and Broly Unified Auto Farm are mutually exclusive.
@@ -35,16 +37,16 @@ The health safety floor is 60% of the player's HP at the start of the run. The l
 - `ApplyImpulse`, `VectorForce`, and executor key input are client-side operations. The second account must verify that the lift and attacks replicate. A local log alone does not prove the server accepted the movement or damage.
 - The script does not guarantee damage immunity or that every E/R/F cast will damage Broli. The logs report confirmed HP changes when the displayed HP source is readable.
 
-### V98 controlled E/R/F diagnostic procedure
+### V99 overhead E/R/F procedure
 
-1. Stop all previous OG AFS executions before running V98.
-2. Run the pinned V98 loader below and confirm the panel header/startup log say **v98**.
+1. Stop all previous OG AFS executions before running V99.
+2. Run the pinned V99 loader below and confirm the panel header/startup log say **v99**.
 3. Enter Dimension 2 with health near full, then start **Broly Unified Auto Farm** from the Kurama tab or **Start Auto Farm** from the Broly tab.
 4. Do not touch movement controls. Keep other character-moving scripts disabled.
-5. Wait for the lift and PD hold, then let the script send one E -> R -> F cycle. It will not repeat the skills.
-6. After the cycle, V98 holds position for observation. Save the log from `BROLY AUTO FARM HOLD START` onward, especially `BROLY AUTO FARM HIT/NO DAMAGE`, `BROLY ROOT ANCHORED CHANGE`, `BROLY CHARACTER PART ANCHORED CHANGE`, `BROLY PLAYER DAMAGE EVENT`, and `BROLY V98 HP SAFETY STOP`.
-7. Stop with **Stop Auto Farm** after collecting the observation. If the 60% starting-HP floor or another safety condition triggers first, the controller will suspend.
-8. Stopping removes the hold force and normal gravity resumes. Do not manually anchor/unanchor the character.
+5. V99 lifts to BossSpawn+60, anchors the avatar facing straight down, then continuously cycles E -> R -> F.
+6. Save the log from `BROLY V99 OVERHEAD HOLD START` onward, especially `BROLY AUTO FARM HIT/NO DAMAGE`, `BROLY ROOT ANCHORED CHANGE`, `BROLY V99 HOLD SAMPLE`, `BROLY PLAYER DAMAGE EVENT`, and `BROLY V99 HP SAFETY STOP`.
+7. Stop with **Stop Auto Farm** when needed. The script also stops at the 60% starting-HP floor or another safety failure.
+8. Stopping restores the original Anchored state and zeros assembly velocities. Do not manually anchor/unanchor the character.
 
 ### v90 verification
 
@@ -55,17 +57,18 @@ V87 should pass the previous v86 failure point and log `BROLY AUTO CONTROLLER FI
 Use the version-specific pinned loader:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/c7f7879d702db25b36ff7b5cf3a7a726a59c730d/loader_v98.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/045a1d3fd6d438d9f91309fb2d0d21ba6f7f3545/loader_v99.lua"))()
 ```
 
-The V98 loader uses immutable source commit:
+The V99 loader uses immutable source commit:
 
-fffb4a514b2e5337087fc17e45af399f56b8776c
+1a016f480b8b9f1e7218dba4cd7e68557cdbee98
 
-The default `loader.lua` also points to v98. Use `loader_v98.lua` to avoid stale executor caches.
+The default `loader.lua` also points to v99. Use `loader_v99.lua` to avoid stale executor caches.
 
 ## Previous releases
 
+- [OG AFS Panel v98](releases/v98/OG_AFS_Panel_v98.lua)
 - [OG AFS Panel v97](releases/v97/OG_AFS_Panel_v97.lua)
 - [OG AFS Panel v96](releases/v96/OG_AFS_Panel_v96.lua)
 - [OG AFS Panel v95](releases/v95/OG_AFS_Panel_v95.lua)

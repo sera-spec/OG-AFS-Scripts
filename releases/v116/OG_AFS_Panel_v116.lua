@@ -1809,11 +1809,6 @@ local function startBrolyLoop()
         addLog("BROLY AUTO FARM BLOCKED: stop Kurama automation first")
         return false
     end
-    if S.brolyIdleTestRestore or S.brolyLocalFreeze or S.brolyNudgeMonitor
-        or S.brolyReplicationMonitor then
-        addLog("BROLY AUTO FARM BLOCKED: stop other Broly movement/diagnostic tests first")
-        return false
-    end
     local data=getPlayerData()
     if not data or tostring(data.SpawnDimension)~="Dimension 2" then
         addLog("BROLY AUTO FARM BLOCKED: enter Dimension 2 first")

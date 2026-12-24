@@ -2,48 +2,31 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v103 collision-safe lift + Palm melee + camera aim
+## Current release: v104 panel version-label correction
 
-Source: [OG AFS Panel v103](releases/v103/OG_AFS_Panel_v103.lua)
+Source: [OG AFS Panel v104](releases/v104/OG_AFS_Panel_v104.lua)
 
-Previous release: [OG AFS Panel v102](releases/v102/OG_AFS_Panel_v102.lua)
+Previous release: [OG AFS Panel v103](releases/v103/OG_AFS_Panel_v103.lua)
 
-Version loader: [loader_v103.lua](loader_v103.lua)
+Version loader: [loader_v104.lua](loader_v104.lua)
 
-V103 fixes the V102 lift failure. V102 centered the avatar directly on BossSpawn before launching. In the supplied run, this put the character within roughly 5 studs of Broli. During the vertical impulse, the avatar collided with the boss and was pushed sideways, exceeding the lift drift limit before reaching overhead position.
+V104 corrects inherited UI strings that caused V103 to display v97. The panel header, ScreenGui name, and PlayerGui error message now identify v104. Startup output includes the explicit line `OG AFS PANEL VERSION: v104`.
 
-V103 reads Broli's live root and model extents, calculates a collision-safe horizontal launch point beside the boss, and lifts vertically from that offset. After reaching target height, it moves the avatar to the exact overhead BossSpawn position and anchors it. The lift drift check now measures movement relative to the safe launch point instead of treating the deliberate offset as drift.
+All V103 behavior is retained: collision-safe launch beside Broli, movement to overhead position after reaching target height, E/R/F overhead loop, Palm Rotation X melee approach and return, live-boss camera aim, 200-damage-per-life tracking, death-reset attempt, respawn detection, and automatic rejoin.
 
-V103 retains the Palm Rotation melee approach, Scriptable camera aim, original-camera restoration, 200-damage-per-life threshold, death-reset attempt, respawn detection, and automatic rejoin.
-
-### Broly unified auto farm
-
-- Requires the player to be in Dimension 2. It does not automatically switch dimensions.
-- Uses the native `Workspace.BossArena.ClickBox.Prompt` join flow and confirms `Workspace.BossArena.PlayerSpawn`.
-- Reads `Workspace.BossArena.BossSpawn` and the live Broli root dynamically.
-- Launches from a safe offset beside Broli to avoid ascending through the boss collision body, then moves to the exact overhead position after reaching target height.
-- Keeps E -> R -> F in the anchored overhead position.
-- When X is ready, moves to melee range, faces Broli, sends Palm Rotation, waits for the cast delay, then restores overhead positioning.
-- Tracks the camera independently of avatar orientation and restores original camera settings on stop.
-- Accumulates observed Broli HP decreases to a 200-damage target per life.
-- At the target, attempts the death-reset teleport and waits for respawn before rejoining.
-- Manual Stop remains available. Client-side movement and input do not guarantee server acceptance or damage.
-
-### V103 procedure
+### V104 procedure
 
 1. Stop all previous OG AFS executions.
-2. Run the pinned V103 loader below and confirm the loader reports **v103**.
-3. Enter Dimension 2 and enable **Broly Unified Auto Farm**.
-4. Check for `BROLY V103 COLLISION-SAFE LIFT`, `BROLY V103 SAFE LAUNCH POSITION CONFIRMED`, and `BROLY V103 CAMERA AIM`.
-5. Confirm it reaches the overhead hold before checking E/R/F and Palm Rotation X behavior.
+2. Run the pinned V104 loader below.
+3. Confirm the loader says **v104**, the panel header displays **v104**, and the console prints `OG AFS PANEL VERSION: v104`.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/da6cbdeff37b8c519db84cd375c9ba23cd907966/loader_v103.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/74c26b21f90a5408cfa643f5ddd476e8ff095d6c/loader_v104.lua"))()
 ```
 
-### Pinned V103 loader
+### Pinned V104 loader
 
-[loader_v103.lua](loader_v103.lua)
+[loader_v104.lua](loader_v104.lua)
 
 ## v90 verification
 

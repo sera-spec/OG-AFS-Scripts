@@ -2,34 +2,34 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v71
+## Current release: v72
 
-Source: [OG AFS Panel v71](releases/v71/OG_AFS_Panel_v71.lua)
+Source: [OG AFS Panel v72](releases/v72/OG_AFS_Panel_v72.lua)
 
-v71 assigns stable per-trace IDs to every observed Ball and HitPart instance. Raw local-character contact timestamps are retained internally, but repeated touch callbacks are summarized by object ID and contacted body part instead of producing a line for every callback.
+v72 replaces the overlapping +/-3-second event dumps with one compact report per player HP-loss event. Each report captures a focused window from 1.0 second before to 0.55 seconds after damage, then emits at most 12 detail rows plus a short context line.
 
-For each HP-loss event, the delayed +/-3-second timeline combines:
-- Action animation start/stop events.
-- Ball, HitPart, HitBox, Blast, and Explosion lifecycle/property events.
-- Grouped Ball and HitPart contacts, including instance ID, body part, callback count, first/last time relative to damage, and minimum center-to-root/contact distances.
+The report retains:
+- Action animation IDs and their timing relative to the HP loss.
+- HitPart creation/destruction and nearby Woosh events.
+- Ball and Explosion lifecycle events, size milestones, and the nearest controlled Ball sample.
+- Ball/HitPart contacts grouped by object instance, with callback count, first/last offsets, minimum center-to-root distance, and contacted body-part names.
+- Player HP loss, boss distance, and player/boss positions at the damage event.
 
-v70's controlled Ball size/transparency sampling, movement samples, and 50/100/150/200 size milestones remain unchanged. v68's trace readiness wait and visible version label are retained.
+Repeated property-change and sample records remain available internally for correlation but are no longer printed individually. The trace automatically stops shortly after player defeat, allowing the final damage-centered report to flush. The trace remains read-only and cannot establish which server-side handler applied damage.
 
-### v71 test procedure
+### v72 test procedure
 
 1. Stop any older OG AFS execution, then execute the pinned loader.
-2. Confirm the panel header and Logs say **v71**.
+2. Confirm the panel header and Logs say **v72**.
 3. Enter Dimension 2, let Broli finish loading, and press **Trace AoE 30s**.
 4. Do not press **Freeze Broli**. We need the unmodified attack sequence.
-5. Let the trace capture one or more HP-loss events. Avoid moving during the trace where practical, so object-to-player distances are easier to interpret.
+5. Let the trace capture damage or player defeat. Avoid moving during the trace where practical.
 6. Copy the Logs output. Prioritize:
-   - BROLY AOE HITPART lines containing id=HITPART-##
-   - BROLY AOE TARGET lines containing id=BALL-## or id=EXPLOSION-##
-   - BROLY AOE RECENT CONTACT
-   - BROLY AOE BALL CONTACT AGGREGATE
-   - BROLY AOE DAMAGE +/-3s WINDOW
+   - `BROLY AOE DAMAGE REPORT`
+   - `BROLY AOE DETAIL`
+   - `BROLY AOE TRACE END`
 
-Each BALL-## and HITPART-## ID identifies one object instance for the duration of a trace. Contact rows are grouped by instance and body part to reduce output volume while preserving timing. A client-side Touched event supports contact on that client, but does not prove that contact caused server-side damage. Server-only damage handlers are not visible to this client diagnostic.
+Each BALL-## and HITPART-## ID identifies one object instance for the duration of a trace. Client-side Touched events support contact on that client, but do not prove that contact caused server-side damage. Server-only damage handlers are not visible to this client diagnostic.
 
 ## Execute
 
@@ -41,11 +41,11 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scri
 
 The loader pins the script to immutable source commit:
 
-`f4267115997cdc3b06b81d2e901be093ecaaf13c`
+`e0d09df54f2dcb2ad630a6955fe6896deb3f2971`
 
 ## Previous releases
 
-- [OG AFS Panel v70](releases/v70/OG_AFS_Panel_v70.lua)
+- [OG AFS Panel v71](releases/v71/OG_AFS_Panel_v71.lua)\n- [OG AFS Panel v70](releases/v70/OG_AFS_Panel_v70.lua)
 - [OG AFS Panel v69](releases/v69/OG_AFS_Panel_v69.lua)
 - [OG AFS Panel v68](releases/v68/OG_AFS_Panel_v68.lua)
 - [OG AFS Panel v67](releases/v67/OG_AFS_Panel_v67.lua)

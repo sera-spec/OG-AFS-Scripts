@@ -6292,7 +6292,6 @@ local function startBrolyLoop()
     local finalLaunchBoss,finalLaunchHP=getBrolyLiveBoss()
     local finalLaunchBossRoot=finalLaunchBoss and getBroliRoot(finalLaunchBoss)
     current=root.Position
-    maxLaunchOffset=allowedLaunchOffset(finalLaunchBossRoot)
     local centeredError=Vector3.new(current.X-center.X,0,current.Z-center.Z).Magnitude
     local finalLiveClearance=finalLaunchBossRoot
         and (Vector3.new(current.X,0,current.Z)
@@ -6302,6 +6301,7 @@ local function startBrolyLoop()
         stopBrolyLoop("live Broli unavailable after bounded launch repositioning")
         return false
     end
+    maxLaunchOffset=allowedLaunchOffset(finalLaunchBossRoot)
     if not launchReady and finalLiveClearance>=launchClearance-5
         and centeredError<=maxLaunchOffset then
         launchReady=true

@@ -2,52 +2,48 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v102 Palm melee + camera-aim farm
+## Current release: v103 collision-safe lift + Palm melee + camera aim
 
-Source: [OG AFS Panel v102](releases/v102/OG_AFS_Panel_v102.lua)
+Source: [OG AFS Panel v103](releases/v103/OG_AFS_Panel_v103.lua)
 
-Previous release: [OG AFS Panel v101](releases/v101/OG_AFS_Panel_v101.lua)
+Previous release: [OG AFS Panel v102](releases/v102/OG_AFS_Panel_v102.lua)
 
-Version loader: [loader_v102.lua](loader_v102.lua)
+Version loader: [loader_v103.lua](loader_v103.lua)
 
-V102 keeps V101's 200-damage-per-life threshold, death-reset attempt, respawn detection, and automatic arena rejoin. It corrects Palm Rotation X by treating it as a melee skill instead of casting it from overhead.
+V103 fixes the V102 lift failure. V102 centered the avatar directly on BossSpawn before launching. In the supplied run, this put the character within roughly 5 studs of Broli. During the vertical impulse, the avatar collided with the boss and was pushed sideways, exceeding the lift drift limit before reaching overhead position.
 
-When X becomes available, the controller temporarily unanchors the character, moves within approximately 4 studs of live Broli, faces the boss, sends X, and waits for the configured cast delay. It then returns to the overhead position, re-anchors, and resumes E -> R -> F. Palm damage observed during the cast is added to the same 200-damage total.
+V103 reads Broli's live root and model extents, calculates a collision-safe horizontal launch point beside the boss, and lifts vertically from that offset. After reaching target height, it moves the avatar to the exact overhead BossSpawn position and anchors it. The lift drift check now measures movement relative to the safe launch point instead of treating the deliberate offset as drift.
 
-V102 also takes control of the local camera during the farm. It uses a Scriptable camera aimed at Broli's live root and refreshes the view during the overhead hold and melee cast. The original camera type, subject, CFrame, and focus are restored when the loop stops.
-
-Camera and character movement are client-side. A sent X key does not prove the server accepted the skill, and a local camera lock does not guarantee the game's server-side targeting or damage validation.
+V103 retains the Palm Rotation melee approach, Scriptable camera aim, original-camera restoration, 200-damage-per-life threshold, death-reset attempt, respawn detection, and automatic rejoin.
 
 ### Broly unified auto farm
 
-- Start it from **Kurama tab > Broly Unified Auto Farm**, or from **Broly tab > Start Auto Farm**.
 - Requires the player to be in Dimension 2. It does not automatically switch dimensions.
-- Uses the native `Workspace.BossArena.ClickBox.Prompt` join flow and confirms arena proximity through `Workspace.BossArena.PlayerSpawn`.
-- Reads the arena center dynamically from `Workspace.BossArena.BossSpawn`, lifts to 60 studs above it, and holds the avatar facing the live Broli root.
+- Uses the native `Workspace.BossArena.ClickBox.Prompt` join flow and confirms `Workspace.BossArena.PlayerSpawn`.
+- Reads `Workspace.BossArena.BossSpawn` and the live Broli root dynamically.
+- Launches from a safe offset beside Broli to avoid ascending through the boss collision body, then moves to the exact overhead position after reaching target height.
 - Keeps E -> R -> F in the anchored overhead position.
 - When X is ready, moves to melee range, faces Broli, sends Palm Rotation, waits for the cast delay, then restores overhead positioning.
-- Tracks the camera independently of avatar orientation and restores the original camera settings on stop.
-- Accumulates decreases in the displayed Broli HP value. The target is 200 total observed damage per life, including damage observed after Palm Rotation.
-- At the target, it teleports beside Broli and waits for a server-recognized player defeat. It then waits for a new character, rejoins, and repeats.
-- If Broli dies before the 200-damage target, the existing next-round rejoin flow remains active.
-- Manual Stop remains available. Client-side CFrame changes do not guarantee server acceptance, damage, or immunity.
+- Tracks the camera independently of avatar orientation and restores original camera settings on stop.
+- Accumulates observed Broli HP decreases to a 200-damage target per life.
+- At the target, attempts the death-reset teleport and waits for respawn before rejoining.
+- Manual Stop remains available. Client-side movement and input do not guarantee server acceptance or damage.
 
-### V102 procedure
+### V103 procedure
 
 1. Stop all previous OG AFS executions.
-2. Run the pinned V102 loader below and confirm the loader reports **v102**.
-3. Enter Dimension 2 with sufficient health, then enable **Broly Unified Auto Farm**.
-4. Check for `BROLY V102 CAMERA AIM`, `BROLY V102 PALM MELEE APPROACH`, `BROLY V102 PALM MELEE CAST`, `BROLY V102 PALM RESULT`, and `BROLY V102 PALM RETURN`.
-5. Confirm that the camera centers Broli during the overhead loop and that X is sent only after the melee approach.
-6. Check that E/R/F resumes overhead after Palm Rotation. The 200-damage death-reset and rejoin flow should remain unchanged.
+2. Run the pinned V103 loader below and confirm the loader reports **v103**.
+3. Enter Dimension 2 and enable **Broly Unified Auto Farm**.
+4. Check for `BROLY V103 COLLISION-SAFE LIFT`, `BROLY V103 SAFE LAUNCH POSITION CONFIRMED`, and `BROLY V103 CAMERA AIM`.
+5. Confirm it reaches the overhead hold before checking E/R/F and Palm Rotation X behavior.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/fc23ccbcca3805d4c2686688d981cbe1cafb8431/loader_v102.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/da6cbdeff37b8c519db84cd375c9ba23cd907966/loader_v103.lua"))()
 ```
 
-### Pinned V102 loader
+### Pinned V103 loader
 
-[loader_v102.lua](loader_v102.lua)
+[loader_v103.lua](loader_v103.lua)
 
 ## v90 verification
 

@@ -1,11 +1,11 @@
--- OG AFS - Panel v87
+-- OG AFS - Panel v88
 -- Broly unified controller uses Workspace.BossArena.ClickBox.Prompt for native join.
 -- It verifies Workspace.BossArena.PlayerSpawn, detects live Broli HP, attacks with E/R/F, and repeats.
 -- Arena center is read dynamically from Workspace.BossArena.BossSpawn, not a stale Z literal.
 -- The 250-stud lift uses mass-scaled ApplyImpulse + VectorForce and an upright orientation hold.
 -- v86 adds controller-thread startup confirmation, first-tick stage logs, protected worker ticks, and fatal/schedule error reporting.
 -- v86 logs the PlayerSpawn distance/live-Broli decision and explicitly marks each native join attempt.
--- v87 fixes Lua lexical scope for PlayerSpawn and join-wait helpers used before their definitions.
+-- v88 fixes Lua lexical scope for PlayerSpawn and join-wait helpers used before their definitions.
 -- Broly controller and native join now share the same forward-declared local helper functions.
 -- No Kurama slot-5 equip or Palm Rotation X is sent.
 -- Broly farm uses the tested mass-scaled impulse + gravity-compensation VectorForce.
@@ -5783,17 +5783,17 @@ local function startBrolyLoop()
     local uprightRotation=CFrame.lookAt(holdPosition,holdPosition+Vector3.new(0,0,-1),Vector3.new(0,1,0)).Rotation
     local forceOK,forceError=pcall(function()
         attachment=Instance.new("Attachment")
-        attachment.Name="OGAFS_V87GravityHoldAttachment"
+        attachment.Name="OGAFS_V88GravityHoldAttachment"
         attachment.Parent=root
         force=Instance.new("VectorForce")
-        force.Name="OGAFS_V87GravityCompensation"
+        force.Name="OGAFS_V88GravityCompensation"
         force.Attachment0=attachment
         force.RelativeTo=Enum.ActuatorRelativeTo.World
         force.ApplyAtCenterOfMass=true
         force.Force=Vector3.new(0,mass*gravity,0)
         force.Parent=root
         orientation=Instance.new("AlignOrientation")
-        orientation.Name="OGAFS_V87UprightHold"
+        orientation.Name="OGAFS_V88UprightHold"
         orientation.Mode=Enum.OrientationAlignmentMode.OneAttachment
         orientation.Attachment0=attachment
         orientation.CFrame=uprightRotation
@@ -9729,7 +9729,7 @@ end
 local function buildUI()
     local W, H = 440, 360
     local playerGui = LP:WaitForChild("PlayerGui", 10)
-    if not playerGui then error("PlayerGui unavailable; cannot build OG AFS v87 panel") end
+    if not playerGui then error("PlayerGui unavailable; cannot build OG AFS v88 panel") end
 
     -- Remove any stale OG AFS panel left by an older executor-cached release.
     for _, child in ipairs(playerGui:GetChildren()) do
@@ -9738,7 +9738,7 @@ local function buildUI()
         end
     end
 
-    local sg = make("ScreenGui", {Name = "OGAFS_PanelV87", ResetOnSpawn = false,
+    local sg = make("ScreenGui", {Name = "OGAFS_PanelV88", ResetOnSpawn = false,
         DisplayOrder = 999999}, playerGui)
     S.gui = sg
 
@@ -9787,7 +9787,7 @@ local function buildUI()
     round(mark, 4)
     label(header, "OG AFS", 38, 0, 70, 38, 14, T.text, true)
     local page = label(header, "Home", 112, 0, 160, 38, 11, T.muted)
-    label(header, "v87", 278, 0, 70, 38, 10, T.hot, true)
+    label(header, "v88", 278, 0, 70, 38, 10, T.hot, true)
 
     local pill = button(sg, "OG AFS", 0, 0, 96, 36, nil, true)
     pill.Position = UDim2.new(0, 12, 0.3, 0)
@@ -10519,4 +10519,4 @@ local function buildUI()
 end
 
 buildUI()
-addLog("v87 ready - fixed Broly helper forward declarations; controller and native join scope corrected")
+addLog("v88 ready - fixed Broly helper forward declarations; controller and native join scope corrected")

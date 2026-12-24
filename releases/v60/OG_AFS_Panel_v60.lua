@@ -2962,6 +2962,7 @@ local function runBrolyIdleHoldTest()
         "BROLY IDLE HOLD START: 15s | no E/R/F or Palm inputs | anchor=(%.1f, %.1f, %.1f) | height=%.0f | initialBossDistance=%.1f",
         targetPosition.X, targetPosition.Y, targetPosition.Z, height, initialDistance
     ))
+    stopBrolyDamageMonitor("replaced by stationary idle-hold monitor")
     startBrolyDamageMonitor("idle hold, no skill inputs", 15)
 
     task.spawn(function()
@@ -3110,6 +3111,10 @@ local function stopBrolyLoop(reason)
 end
 
 local function startBrolyLoop()
+    if S.brolyIdleTestRestore then
+        addLog("BROLY LOOP BLOCKED: stop the idle-hold test first")
+        return
+    end
     if S.brolyLoopOn then
         addLog("BROLY LOOP: already running; use Stop loop to end it")
         return
@@ -3459,6 +3464,10 @@ end
     BROLY.samplePlayerHP = sampleBrolyPlayerHP
     BROLY.idleHoldTest = runBrolyIdleHoldTest
     BROLY.stopIdleHoldTest = function()
+        if not S.brolyIdleTestRestore then
+            addLog("BROLY IDLE HOLD: no test is running")
+            return
+        end
         stopBrolyDamageMonitor("manual idle-test stop")
         restoreBrolyIdleHoldTest("manual stop")
     end

@@ -13,7 +13,7 @@ v85 changes Broly automation into a unified join, fight, defeat-detection, and r
 - Start it from **Kurama tab > Broly Unified Auto Farm**, or from **Broly tab > Start Auto Farm**.
 - Requires the player to be in Dimension 2. It does not automatically switch dimensions.
 - Prefers the observed `Workspace.BossArena.ClickBox.Prompt` native join prompt. It approaches the ClickBox, sends the normal E interaction, then uses `fireproximityprompt` only as a fallback when available.
-- Confirms joining through `Workspace.BossArena.PlayerSpawn` or the observed character transition. It does not equip slot 5.
+- Confirms joining only after the player is within the verified `Workspace.BossArena.PlayerSpawn` proximity range. It does not equip slot 5.
 - Reads the arena center dynamically from `Workspace.BossArena.BossSpawn`. The target height is 250 studs above that part's Y coordinate.
 - Uses a single horizontal center request, a mass-scaled `ApplyImpulse` for vertical lift, a temporary world-relative `VectorForce` to counter gravity, and `AlignOrientation` to keep the avatar upright.
 - Repeats E -> R -> F only. No X/Palm or slot-equip input is sent.
@@ -49,7 +49,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scri
 
 The pinned loader uses immutable source commit:
 
-dfa09a99b404f278ca120cb382c97e6a6ea82834
+1dec057e7e494e08df0c80dfdc0c4f03b3f3e34c
 
 The default `loader.lua` also points to v85. Use `loader_v85.lua` to avoid stale executor caches.
 

@@ -2,11 +2,11 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v69
+## Current release: v70
 
-Source: [OG AFS Panel v69](releases/v69/OG_AFS_Panel_v69.lua)
+Source: [OG AFS Panel v70](releases/v70/OG_AFS_Panel_v70.lua)
 
-v69 adds focused, read-only diagnostics for the ranged-candidate animation `5065109545`, `Workspace.BossArena.Broli.Head.Blast`, `Workspace.MouseIgnore.HitBox`, and `Workspace.MouseIgnore.Ball.Explosion`. It correlates each HP loss with a 3-second pre/post event window, captures HitPart/contact-part/player-root positions in the same touch callback, and aggregates repetitive touch output. v68's 10-second trace readiness wait and visible version indicator are retained.
+v70 adds a read-only `Touched` observer for `Workspace.MouseIgnore.Ball`, synchronous Ball/contact-part/player-root position snapshots, aggregated contact logs, controlled size/transparency sampling, 50/100/150/200 size milestones, and Ball-specific HP correlation. It retains v69's HitPart, animation, Blast, HitBox, Explosion, and +/-3-second damage-window diagnostics, plus v68's trace readiness wait and visible version indicator.
 
 v67 adds the visible version label to the panel header and Logs.
 
@@ -20,14 +20,14 @@ v66 narrows the Broli AoE diagnostic trace to the exact `Workspace.MouseIgnore.H
 - Retains Action-priority animation start/stop events and local player health-loss correlation.
 - Does not invoke remotes, modify the HitPart, suppress attacks, or provide invulnerability.
 
-### v69 test procedure
+### v70 test procedure
 
 1. Stop any older OG AFS execution, then execute the pinned loader.
-2. Confirm the panel header and Logs say **v69**.
+2. Confirm the panel header and Logs say **v70**.
 3. Enter Dimension 2, let Broli finish loading, and press **Trace AoE 30s**.
 4. Do not press **Freeze Broli** during this test. We need the unmodified attack sequence.
 5. Let the trace capture one or more HP-loss events.
-6. Copy the Logs output. Prioritize `BROLY AOE RANGED CANDIDATE`, `BROLY AOE TARGET`, `BROLY AOE TOUCH AGGREGATE`, and `BROLY AOE DAMAGE +/-3s WINDOW`.
+6. Copy the Logs output. Prioritize `BROLY AOE BALL WATCH START`, `BROLY AOE BALL CONTACT AGGREGATE`, `size milestone`, `BROLY AOE RECENT BALL`, and `BROLY AOE DAMAGE +/-3s WINDOW`.
 
 The trace is observational only. It does not invoke remotes, modify hitboxes, suppress attacks, or provide invulnerability.
 
@@ -43,10 +43,11 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scri
 
 The loader pins the script to immutable source commit:
 
-`36298a886a9081e91fe1fc43199c0982f681b2fb`
+`a8130e3c7b8ca393d8d111aa3dbfc56736e976b8`
 
 ## Previous releases
 
+- [OG AFS Panel v69](releases/v69/OG_AFS_Panel_v69.lua)
 - [OG AFS Panel v68](releases/v68/OG_AFS_Panel_v68.lua)
 - [OG AFS Panel v67](releases/v67/OG_AFS_Panel_v67.lua)
 - [OG AFS Panel v66](releases/v66/OG_AFS_Panel_v66.lua)

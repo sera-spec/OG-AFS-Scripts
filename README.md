@@ -53,9 +53,9 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scri
 
 The pinned loader uses immutable source commit:
 
-53332d005426d3cbaf7ce3af2bcbbe563abd86e1
+b7b1beeba0e128b9ac31f99ec862ea906f294e27
 
-The default `loader.lua` also points to v91. Use `loader_v91.lua` to avoid stale executor caches.
+The default `loader.lua` also points to v92. Use `loader_v92.lua` to avoid stale executor caches.
 
 ## Previous releases
 

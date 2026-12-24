@@ -2,36 +2,35 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v107 live-Broli launch clearance correction
+## Current release: v108 lifecycle, reset recovery, and performance fixes
 
-Source: [OG AFS Panel v107](releases/v107/OG_AFS_Panel_v107.lua)
+Source: [OG AFS Panel v108](releases/v108/OG_AFS_Panel_v108.lua)
 
-Previous release: [OG AFS Panel v106](releases/v106/OG_AFS_Panel_v106.lua)
+Previous release: [OG AFS Panel v107](releases/v107/OG_AFS_Panel_v107.lua)
 
-Version loader: [loader_v107.lua](loader_v107.lua)
+Version loader: [loader_v108.lua](loader_v108.lua)
 
-V106 could calculate a launch point from Broli's position, then lose that point while the boss moved and hit the player during the centering wait. A retry could also be rejected when the radial point was 90.4 studs from BossSpawn.
+V108 adds cancellation checks around Broly positioning and lift waits, resets the previous boss-HP baseline before each run, routes initial-settle and hold-only failures through the worker failure handler, and adds a 20-second timeout for a still-living character in the existing death-reset controller branch. The timeout clears the damage counter and resumes the existing round/rejoin flow. The controller's living-character and respawn checks remain ahead of that branch.
 
-V107 selects the nearest valid point from 32 candidates on a clearance ring around the live Broli root. It keeps the 90-stud BossSpawn boundary, rechecks the live boss after centering, and allows up to three bounded reposition passes. After horizontal velocity settles, it verifies boss clearance and the BossSpawn offset again before applying the vertical lift. It does not solve server-side damage or guarantee that the boss cannot move into the player afterward.
+It also protects the Dimension Travel worker with `pcall` and an unconditional busy-state reset, blocks Dimension Travel while Broly or Kurama auto-join is armed, skips unnecessary stat fallbacks when all six values are already present, limits the log window to 21 lines, and avoids rebuilding ESP while disabled. The 35-stud lift drift threshold is unchanged; only its diagnostic message now reports 35.
 
-Palm Rotation X melee approach, overhead return, camera tracking, 200-damage-per-life tracking, death-reset attempt, respawn detection, and automatic rejoin are retained.
+Auto rejoin remains enabled. Optional Broly probe cleanup was deliberately not included.
 
-### V107 procedure
+### V108 procedure
 
 1. Stop all previous OG AFS executions.
-2. Run the pinned V107 loader below.
-3. Confirm the panel and console identify **v107**.
-4. Look for `BROLY V107 LIVE-BOSS CLEARANCE LAUNCH` and `BROLY V107 SAFE LAUNCH POSITION CONFIRMED`.
-5. Before the lift, confirm `BROLY V107 FINAL LAUNCH VALIDATION`. During a correction, the log may also show `BROLY V107 LAUNCH REPOSITION`.
-6. Confirm the lift proceeds to `BROLY AUTO FARM LIFT TARGET CAPTURE`.
+2. Run the pinned V108 loader below.
+3. Confirm the panel and console identify **v108**.
+4. Check for `BROLY V108` startup and launch diagnostics.
+5. Confirm the automatic rejoin path in-game after a round ends. The source read-back does not substitute for runtime testing.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/a4dd8b7d3e45a7b3af92fbdd5cdd4a00e2b4d747/loader_v107.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/3ebfe9f92f10b8915d237f92a3658be0c0045503/loader_v108.lua"))()
 ```
 
-### Pinned V107 loader
+### Pinned V108 loader
 
-[loader_v107.lua](loader_v107.lua)
+[loader_v108.lua](loader_v108.lua)
 
 ## v90 verification
 
@@ -39,19 +38,12 @@ V87 should pass the previous v86 failure point and log `BROLY AUTO CONTROLLER FI
 
 ## Execute
 
-Use the version-specific pinned loader:
+Use the pinned version loader above to avoid stale executor caches. The default `loader.lua` also points to the same immutable V108 source commit.
 
-```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/6d6a217f514caf7aeb0a81682ccf6a91a90ae0f9/loader_v100.lua"))()
-```
-
-The V100 loader uses immutable source commit:
-
-7cc41bffbd803e34b573701a254ebf3915589eea
-
-The default `loader.lua` also points to v100. Use `loader_v100.lua` to avoid stale executor caches.
 
 ## Previous releases
+- [OG AFS Panel v108](releases/v108/OG_AFS_Panel_v108.lua)
+- [OG AFS Panel v107](releases/v107/OG_AFS_Panel_v107.lua)
 
 - [OG AFS Panel v99](releases/v99/OG_AFS_Panel_v99.lua)
 - [OG AFS Panel v98](releases/v98/OG_AFS_Panel_v98.lua)

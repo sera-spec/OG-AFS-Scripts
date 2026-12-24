@@ -2,31 +2,37 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v104 panel version-label correction
+## Current release: v105 outer-side stabilized Broli lift
 
-Source: [OG AFS Panel v104](releases/v104/OG_AFS_Panel_v104.lua)
+Source: [OG AFS Panel v105](releases/v105/OG_AFS_Panel_v105.lua)
 
-Previous release: [OG AFS Panel v103](releases/v103/OG_AFS_Panel_v103.lua)
+Previous release: [OG AFS Panel v104](releases/v104/OG_AFS_Panel_v104.lua)
 
-Version loader: [loader_v104.lua](loader_v104.lua)
+Version loader: [loader_v105.lua](loader_v105.lua)
 
-V104 corrects inherited UI strings that caused V103 to display v97. The panel header, ScreenGui name, and PlayerGui error message now identify v104. Startup output includes the explicit line `OG AFS PANEL VERSION: v104`.
+V105 corrects the V104 launch-position direction. V104 calculated the horizontal direction as BossSpawn minus Broli, placing the launch point between Broli and the arena center. In the supplied log, this resulted in only 5.3 studs of offset from BossSpawn and a high horizontal velocity of 148 studs/s before the upward impulse.
 
-All V103 behavior is retained: collision-safe launch beside Broli, movement to overhead position after reaching target height, E/R/F overhead loop, Palm Rotation X melee approach and return, live-boss camera aim, 200-damage-per-life tracking, death-reset attempt, respawn detection, and automatic rejoin.
+V105 points from BossSpawn outward through Broli, placing the launch position on the outer side of the boss. It uses a 30-stud minimum clearance, permits up to 60 studs of launch offset from BossSpawn, and checks that the selected point is retained.
 
-### V104 procedure
+Before the vertical impulse, V105 repeatedly cancels horizontal velocity until it observes a stable low-speed window. During ascent, it also removes renewed horizontal velocity while preserving vertical velocity. The drift guard is measured from the stabilized launch position.
 
-1. Stop all previous OG AFS executions.
-2. Run the pinned V104 loader below.
-3. Confirm the loader says **v104**, the panel header displays **v104**, and the console prints `OG AFS PANEL VERSION: v104`.
+V105 also adds up to three retries for recognized transient lift-positioning failures. The controller still suspends for non-positioning failures or after the retry limit is exhausted. Palm Rotation X melee approach, live-boss camera aim, the 200-damage threshold, death-reset attempt, respawn detection, and automatic rejoin are retained.
+
+### V105 procedure
+
+1. Stop every previous OG AFS execution.
+2. Run the pinned V105 loader below.
+3. Confirm the panel and console identify **v105**.
+4. Check for `BROLY V105 OUTER-SIDE LAUNCH`, `BROLY V105 SAFE LAUNCH POSITION CONFIRMED`, and `BROLY V105 LIFT STABILIZATION`.
+5. Confirm the final overhead capture occurs before evaluating E/R/F and Palm Rotation.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/74c26b21f90a5408cfa643f5ddd476e8ff095d6c/loader_v104.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/78bc32a0180bd5d1ce820d22dca996e15fa82822/loader_v105.lua"))()
 ```
 
-### Pinned V104 loader
+### Pinned V105 loader
 
-[loader_v104.lua](loader_v104.lua)
+[loader_v105.lua](loader_v105.lua)
 
 ## v90 verification
 

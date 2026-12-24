@@ -3443,8 +3443,9 @@ local function startBrolyAoETrace()
 
         local milestones = {50, 100, 150, 200}
         local milestoneLogged = {}
-        local previousMax = 0
-        local previousSize = nil
+        local initialSize = ball.Size
+        local previousMax = math.max(initialSize.X, initialSize.Y, initialSize.Z)
+        local previousSize = initialSize
         local previousTransparency = nil
         local previousPosition = nil
         local lastSampleLogAt = 0
@@ -3908,12 +3909,21 @@ local function startBrolyAoETrace()
         local recentBallEvents = 0
         for _, event in ipairs(trace.targetEvents) do
             local age = now - event.t
-            if age >= 0 and age <= 3 and tostring(event.target):find("MouseIgnore.Ball", 1, true) then
+            local targetName = tostring(event.target)
+            local eventName = tostring(event.event)
+            local isBallTarget = targetName:find("MouseIgnore.Ball", 1, true) ~= nil
+            local isUsefulEvent = eventName == "Touched local character"
+                or eventName:find("size milestone", 1, true) ~= nil
+                or eventName == "observed/created"
+                or eventName == "Destroying"
+                or eventName == "ancestry changed"
+                or (targetName:find("Ball.Explosion", 1, true) ~= nil and eventName == "Playing changed")
+            if age >= 0 and age <= 3 and isBallTarget and isUsefulEvent then
                 recentBallEvents = recentBallEvents + 1
                 if recentBallEvents <= 14 then
                     addLog(string.format(
                         "BROLY AOE RECENT BALL: age=%.3fs | event=%s | pos=%s | %s | path=%s | detail=%s",
-                        age, tostring(event.event), tostring(event.position or "n/a"),
+                        age, eventName, tostring(event.position or "n/a"),
                         tostring(event.properties or ""), tostring(event.path or "n/a"),
                         tostring(event.detail or "")
                     ))
@@ -3921,7 +3931,7 @@ local function startBrolyAoETrace()
             end
         end
         if recentBallEvents == 0 then
-            addLog("BROLY AOE RECENT BALL: none recorded in previous 3s")
+            addLog("BROLY AOE RECENT BALL: no contact, milestone, lifecycle, or sound events in previous 3s")
         end
 
         local damageMarkerAt = now

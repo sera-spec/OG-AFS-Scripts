@@ -1,37 +1,37 @@
--- OG AFS pinned loader v94
--- Loads the immutable v94 source revision.
+-- OG AFS pinned loader v95
+-- Loads the immutable v95 source revision.
 
-local SCRIPT_URL = "https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/209bb37a921a8596beec743600677c05b44ae783/releases/v94/OG_AFS_Panel_v94.lua"
+local SCRIPT_URL = "https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/97816870338b848ec74c0ec89f260a890be6b27b/releases/v95/OG_AFS_Panel_v95.lua"
 
-print("[OG AFS Loader v94] starting")
+print("[OG AFS Loader v95] starting")
 
 local ok, source = pcall(function()
     return game:HttpGet(SCRIPT_URL)
 end)
 
 if not ok then
-    warn("[OG AFS Loader v94] Download failed: " .. tostring(source))
+    warn("[OG AFS Loader v95] Download failed: " .. tostring(source))
     return
 end
 
 if type(source) ~= "string" or #source < 1000 then
-    warn("[OG AFS Loader v94] Download returned empty or invalid script data.")
+    warn("[OG AFS Loader v95] Download returned empty or invalid script data.")
     return
 end
 
-print("[OG AFS Loader v94] downloaded source bytes=" .. tostring(#source))
+print("[OG AFS Loader v95] downloaded source bytes=" .. tostring(#source))
 
 local compiled, compileError = loadstring(source)
 if not compiled then
-    warn("[OG AFS Loader v94] Compilation failed: " .. tostring(compileError))
+    warn("[OG AFS Loader v95] Compilation failed: " .. tostring(compileError))
     return
 end
 
-print("[OG AFS Loader v94] compile succeeded; executing panel")
+print("[OG AFS Loader v95] compile succeeded; executing panel")
 
 local ran, runtimeError = pcall(compiled)
 if not ran then
-    warn("[OG AFS Loader v94] Script runtime error: " .. tostring(runtimeError))
+    warn("[OG AFS Loader v95] Script runtime error: " .. tostring(runtimeError))
 else
-    print("[OG AFS Loader v94] script execution returned normally")
+    print("[OG AFS Loader v95] script execution returned normally")
 end

@@ -2,57 +2,60 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v84
+## Current release: v85
 
-Source: [OG AFS Panel v84](releases/v84/OG_AFS_Panel_v84.lua)
+Source: [OG AFS Panel v85](releases/v85/OG_AFS_Panel_v85.lua)
 
-v84 replaces the v83 constraint-based Broly position hold after the avatar repeatedly fell or was snapped away from the elevated target. The new farm uses a mass-scaled `ApplyImpulse` to reach the 250-stud target, then a temporary world-relative `VectorForce` to counter gravity. The character is kept upright, and the old `AlignPosition` hold and upside-down facing frame are removed.
+v85 changes Broly automation into a unified join, fight, defeat-detection, and repeat controller. It uses the native `Workspace.BossArena.ClickBox.Prompt` join interaction, verifies arrival near `Workspace.BossArena.PlayerSpawn`, detects a live Broli using its displayed HP, and repeats the E -> R -> F sequence until the boss is defeated or the player/arena state changes.
 
-### Broly E/R/F auto farm
+### Broly unified auto farm
 
-- Fixed arena reference: X=-1639.40, Z=-2034.91, base Y=860.15.
-- Fixed target: 250 studs above the combat plane, Y=1110.15.
-- Repeating inputs: E -> R -> F only. No X/Palm, slot equip, or unknown remotes.
-- Uses one horizontal centering request while preserving current Y, then a mass-scaled impulse for the required vertical rise.
-- At the apex, a temporary `VectorForce` counters gravity. A temporary `AlignOrientation` holds the character upright. If the old farm left the Humanoid in `FallingDown`, v84 requests the `GettingUp` state before the lift.
-- Does not set `Anchored=true`, continuously rewrite CFrame, or directly assign assembly velocity.
-- Stops on character replacement/death, leaving Dimension 2, missing Broli/hold objects, anchoring changes, or excessive horizontal/vertical drift.
-- Stops and destroys the temporary force/attachment/orientation objects when manually stopped or when a safety check fails.
-- The auto controller suspends after unexpected safety failures rather than repeatedly restarting into the same failure.
+- Start it from **Kurama tab > Broly Unified Auto Farm**, or from **Broly tab > Start Auto Farm**.
+- Requires the player to be in Dimension 2. It does not automatically switch dimensions.
+- Prefers the observed `Workspace.BossArena.ClickBox.Prompt` native join prompt. It approaches the ClickBox, sends the normal E interaction, then uses `fireproximityprompt` only as a fallback when available.
+- Confirms joining through `Workspace.BossArena.PlayerSpawn` or the observed character transition. It does not equip slot 5.
+- Reads the arena center dynamically from `Workspace.BossArena.BossSpawn`. The target height is 250 studs above that part's Y coordinate.
+- Uses a single horizontal center request, a mass-scaled `ApplyImpulse` for vertical lift, a temporary world-relative `VectorForce` to counter gravity, and `AlignOrientation` to keep the avatar upright.
+- Repeats E -> R -> F only. No X/Palm or slot-equip input is sent.
+- Reads Broli's displayed HP after casts. When HP reaches zero or the boss model changes/disappears, the farm stops its current worker and the outer controller waits/rejoins for the next round.
+- If the player is defeated, it waits for a new living character, then checks Dimension 2 and re-enters through the native join prompt.
+- Temporary force/orientation objects are destroyed on stop, failure, defeat, or character replacement.
+- Kurama Unified Auto Boss Farm and Broly Unified Auto Farm are mutually exclusive.
 
-### Kurama-tab auto-start
+### Important constraints
 
-The Kurama tab has a separate **Broly Auto Farm** toggle. When enabled, it waits until the player is alive in Dimension 2 and an active `Workspace.BossArena.Broli` model is present, then starts the E/R/F farm. If the player is defeated, it waits for a new character before checking again.
-
-This toggle detects an active Broli. It does **not** activate an unknown portal or perform an unverified join interaction. After a respawn outside Dimension 2, enter the Broli arena again. Kurama Unified Auto Boss Farm and Broly Auto Farm are mutually exclusive.
+- The automatic controller does not change dimensions. Enter Dimension 2 before enabling it.
+- If the arena's `BossSpawn` horizontal move is rejected by the game/server, the controller suspends rather than repeatedly teleporting.
+- `ApplyImpulse`, `VectorForce`, and executor key input are client-side operations. The second account must verify that the lift and attacks replicate. A local log alone does not prove the server accepted the movement or damage.
+- The script does not guarantee damage immunity or that every E/R/F cast will damage Broli. The logs report confirmed HP changes when the displayed HP source is readable.
 
 ### First test procedure
 
-1. Stop any older OG AFS execution and run the v84 loader.
-2. Confirm the panel header and Logs say **v84**.
-3. Enter Dimension 2 and join an active Broli arena normally.
-4. In the Kurama tab, enable **Broly Auto Farm**, or use **Start Farm** in the compact Broly tab.
-5. Have the second account watch whether the avatar rises to the 250-stud target, remains upright, and stays near the fixed arena center while E -> R -> F repeats.
-6. Use **Stop Farm** or disable the Kurama-tab toggle to stop. Send the `BROLY AUTO FARM` LIFT START, IMPULSE, ASCENT, APEX, HOLD START, CAST, CYCLE, HIT/NO DAMAGE, OFF, or ERROR lines.
-
-**Important limitation:** `ApplyImpulse` and `VectorForce` are client-side physics operations. A local log does not prove that the server accepted the movement. A second account must verify replication. This farm is not a damage-immunity feature and may still take Broli damage.
+1. Stop older OG AFS executions and run the v85 loader.
+2. Confirm the panel header and startup log say **v85**.
+3. Enter Dimension 2. Enable **Broly Unified Auto Farm** in the Kurama tab.
+4. Watch the Logs for `BROLY JOIN APPROACH`, `BROLY JOIN CONFIRMED`, `BROLY AUTO FARM LIFT START`, `LIFT APEX`, `HOLD START`, and `CAST`.
+5. Have the second account verify that your avatar reaches the target above `BossSpawn`, stays upright, and remains near the target while E -> R -> F repeats.
+6. After a defeat, check for `BROLY AUTO FARM HIT`, `boss HP reached zero`, and another `BROLY JOIN` sequence.
+7. Use **Stop Auto Farm** or switch off the Kurama-tab toggle to stop the controller.
 
 ## Execute
 
 Use the version-specific pinned loader:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v84.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v85.lua"))()
 ```
 
 The pinned loader uses immutable source commit:
 
-2b86e5f911ad4a2e28db47150fc73fb1e06fef7a
+dfa09a99b404f278ca120cb382c97e6a6ea82834
 
-The default `loader.lua` also points to v84. Use `loader_v84.lua` to avoid stale executor caches.
+The default `loader.lua` also points to v85. Use `loader_v85.lua` to avoid stale executor caches.
 
 ## Previous releases
 
+- [OG AFS Panel v84](releases/v84/OG_AFS_Panel_v84.lua)
 - [OG AFS Panel v83](releases/v83/OG_AFS_Panel_v83.lua)
 - [OG AFS Panel v82](releases/v82/OG_AFS_Panel_v82.lua)
 - [OG AFS Panel v81](releases/v81/OG_AFS_Panel_v81.lua)

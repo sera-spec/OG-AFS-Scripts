@@ -1,7 +1,7 @@
 -- OG AFS Panel V116 Focused
 -- Focused build: Kurama, Broly, Fruits, and Logs only.
--- Keeps the existing combat controllers, fruit collector, boss diagnostics, and session metrics.
--- Training, quests, cases, dimension travel, ESP, graphics optimizer, and mob grinder are excluded.
+-- Retains the active combat controllers, fruit collector, and useful HP/session logging.
+-- Removes historical Broly reconnaissance, AoE tracing, and abandoned movement experiments.
 
 
 
@@ -5074,7 +5074,7 @@ local function buildUI()
     label(lc,"Session diagnostics",12,7,200,18,10,T.text,true)
     button(lc,"Copy",12,31,58,26,function()
         if type(setclipboard)=="function" then
-            local ok,err=pcall(setclipboard,table.concat(S.log,"\\n"))
+            local ok,err=pcall(setclipboard,table.concat(S.log,"\n"))
             if not ok then addLog("LOGS COPY FAILED: "..tostring(err)) end
         else addLog("LOGS COPY: executor clipboard API unavailable") end
     end,true)

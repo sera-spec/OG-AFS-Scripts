@@ -2,32 +2,32 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v109 selectable Broly farming modes
+## Current release: v110 Broly movement freeze and aerial Palm mode
 
-Source: [OG AFS Panel v109](releases/v109/OG_AFS_Panel_v109.lua)
+Source: [OG AFS Panel v110](releases/v110/OG_AFS_Panel_v110.lua)
 
-Previous release: [OG AFS Panel v108](releases/v108/OG_AFS_Panel_v108.lua)
+Previous release: [OG AFS Panel v109](releases/v109/OG_AFS_Panel_v109.lua)
 
-Version loader: [loader_v109.lua](loader_v109.lua)
+Version loader: [loader_v110.lua](loader_v110.lua)
 
-V109 adds two selectable Broly farming modes on the Broly tab. **200 Damage + Reset** preserves the existing 200-damage threshold, Palm Rotation X, and intentional approach for the death reset. **Normal | No Palm X** runs E/R/F only, does not apply the 200-damage reset threshold, and does not intentionally approach Broli to die. Both modes retain automatic rejoin after a boss defeat. Normal mode also retains the existing natural-death respawn/rejoin handling if the player is defeated by game damage.
+V110 adds a reversible, client-side movement-only freeze for Broli in both modes. It anchors the locally replicated HumanoidRootPart, zeros Humanoid movement properties, and rechecks the lock while farming. The script does not disable Broli animations or skill scripts. Server replication may override this local freeze, so it is not a server-authoritative immobilization. **200 Damage + Reset** keeps the 200-damage threshold, melee Palm Rotation X, and intentional death reset. **Normal | Palm X** runs E/R/F and casts Palm Rotation X from 10 studs above Broli, then returns to the overhead hold 0.3 seconds after sending X. Normal mode has no 200-damage reset threshold and does not intentionally approach Broli to die. Both modes retain automatic rejoin after boss defeat; natural player-death rejoin remains active.
 
-Select the mode before enabling Auto Farm. The mode buttons are locked while the controller is armed, so stop Auto Farm before changing modes. The default remains **200 Damage + Reset** to preserve V108 behavior.
+Select the mode before enabling Auto Farm. The mode buttons are locked while the controller is armed, so stop Auto Farm before changing modes. The default remains **200 Damage + Reset** to preserve the prior default behavior.
 
-### V109 procedure
+### V110 procedure
 
 1. Stop older OG AFS executions.
-2. Run the pinned V109 loader below.
-3. On the Broly tab, select **Normal | No Palm X** for E/R/F-only farming, or **200 Damage + Reset** for the previous behavior.
-4. Start Auto Farm and check the log for BROLY V109 MODE and BROLY V109 INPUTS.
+2. Run the pinned V110 loader below.
+3. On the Broly tab, select **Normal | Palm X** for aerial Palm X plus E/R/F, or **200 Damage + Reset** for the 200-damage death-reset behavior.
+4. Start Auto Farm and check the log for BROLY V110 MOVEMENT FREEZE START, BROLY V110 MODE, and BROLY V110 INPUTS.
 
-Normal mode does not guarantee survival from server-side boss attacks. It only removes the script's intentional 200-damage approach and Palm X cast.
+The local movement freeze may be overwritten by server replication. Broli can continue using skills and attacks. Normal mode removes only the script's intentional death approach and 200-damage reset.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/ebf483a0ba7d052bd2f20b1a41e706386eb75aa7/loader_v109.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/3a044afd9a3ac38cde5251d4344af53e9073d379/loader_v110.lua"))()
 ```
 
-### Pinned V109 loader
+### Pinned V110 loader
 
 [loader_v109.lua](loader_v109.lua)
 
@@ -37,10 +37,11 @@ V87 should pass the previous v86 failure point and log `BROLY AUTO CONTROLLER FI
 
 ## Execute
 
-Use the pinned version loader above to avoid stale executor caches. The default `loader.lua` also points to V109.
+Use the pinned version loader above to avoid stale executor caches. The default `loader.lua` also points to V110.
 
 
 ## Previous releases
+- [OG AFS Panel v110](releases/v110/OG_AFS_Panel_v110.lua)
 - [OG AFS Panel v109](releases/v109/OG_AFS_Panel_v109.lua)
 - [OG AFS Panel v108](releases/v108/OG_AFS_Panel_v108.lua)
 - [OG AFS Panel v108](releases/v108/OG_AFS_Panel_v108.lua)

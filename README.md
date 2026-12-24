@@ -18,7 +18,7 @@ v61 adds two stationary, no-skill range tests and corrects the remote inventory:
 The tests help distinguish a limited-range boss attack from damage that follows the player across a wider area. A lack of damage at a farther test point would not prove a godmode vulnerability; it would show that distance or position changes the incoming damage.
 
 Loader pins v61 to immutable source commit:
-`22f2ddf449f84982bc854791560a71797429bf9c`
+`b835c9dcbdbe38c3544727a893dc96cbaeeef3bb`
 
 ## Previous releases
 

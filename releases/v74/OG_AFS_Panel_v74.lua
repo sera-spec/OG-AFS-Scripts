@@ -8541,8 +8541,18 @@ end
 
 local function buildUI()
     local W, H = 440, 360
-    local sg = make("ScreenGui", {Name = "OGAFS_PanelV70", ResetOnSpawn = false,
-        DisplayOrder = 999999}, LP:WaitForChild("PlayerGui", 10))
+    local playerGui = LP:WaitForChild("PlayerGui", 10)
+    if not playerGui then error("PlayerGui unavailable; cannot build OG AFS v74 panel") end
+
+    -- Remove any stale OG AFS panel left by an older executor-cached release.
+    for _, child in ipairs(playerGui:GetChildren()) do
+        if child:IsA("ScreenGui") and child.Name:match("^OGAFS_PanelV%d+$") then
+            pcall(function() child:Destroy() end)
+        end
+    end
+
+    local sg = make("ScreenGui", {Name = "OGAFS_PanelV74", ResetOnSpawn = false,
+        DisplayOrder = 999999}, playerGui)
     S.gui = sg
 
     local main = make("Frame", {Size = UDim2.new(0, W, 0, H), AnchorPoint = Vector2.new(0.5, 0.5),

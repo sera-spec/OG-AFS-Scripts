@@ -193,8 +193,7 @@ for short, full in pairs(SHORT_STATS) do
 end
 table.sort(STAT_ALIASES, function(a, b) return #a[1] > #b[1] end)
 
-local BROLY_V100_AUTO_REJOIN = false
-local BROLY_V100_HP_FLOOR_RATIO = 0.60
+local BROLY_V100_AUTO_REJOIN = true
 
 local S = {
     train = { Strength = false, Chakra = false, Durability = false,
@@ -5719,12 +5718,7 @@ local function startBrolyLoop()
         return false
     end
 
-    local baselineHP=humanoid.Health
-    local healthFloor=math.max(1,baselineHP*BROLY_V100_HP_FLOOR_RATIO)
-    addLog(string.format(
-        "BROLY V100 HP SAFETY: startHP=%.2f/%.2f | stopAtOrBelow=%.2f (%.0f%% of starting HP)",
-        baselineHP,humanoid.MaxHealth,healthFloor,BROLY_V100_HP_FLOOR_RATIO*100
-    ))
+    addLog("BROLY V100 HP POLICY: no percentage-based stop; damage is monitored and logged; death still stops the current worker")
 
     local center,centerSource=getBrolyArenaCenter()
     if not center then
@@ -5760,7 +5754,7 @@ local function startBrolyLoop()
     S.brolyLoopPhase="POSITIONING"
     S.brolyLoopLastStopReason=nil
     local originalAutoRotate=humanoid.AutoRotate
-    local anchoredConnection,safetyConnection
+    local anchoredConnection
     local originalAnchored=root.Anchored
     local partAnchoredConnections={}
     local descendantAddedConnection
@@ -5778,7 +5772,6 @@ local function startBrolyLoop()
                 pcall(function() connection:Disconnect() end)
             end
             partAnchoredConnections={}
-            if safetyConnection then pcall(function() safetyConnection:Disconnect() end); safetyConnection=nil end
             -- Restore the pre-run anchor state after releasing the overhead hold.
             if root and root.Parent then
                 pcall(function()
@@ -5793,20 +5786,9 @@ local function startBrolyLoop()
         end
     }
 
-    -- Start HP monitoring before centering and lift so takeoff damage is not missed.
-    safetyConnection=humanoid.HealthChanged:Connect(function(newHealth)
-        if not S.brolyLoopOn or S.brolyLoopGeneration~=generation or type(newHealth)~="number" then return end
-        if newHealth<=healthFloor then
-            local reason=string.format(
-                "player HP safety floor reached during positioning/hold (current=%.2f floor=%.2f start=%.2f)",
-                newHealth,healthFloor,baselineHP
-            )
-            addLog("BROLY V100 HP SAFETY STOP: "..reason)
-            stopBrolyLoop(reason)
-        end
-    end)
+    -- HP monitoring begins before centering and lift. It records damage but does not stop at a percentage.
     startBrolyDamageMonitor("Broly overhead E/R/F loop including lift",nil)
-    addLog("BROLY V100 HP SAFETY: monitoring armed before centering and lift")
+    addLog("BROLY V100 HP MONITOR: armed before centering and lift; no percentage threshold")
 
     local anchorMonitorOK,anchorMonitorError=pcall(function()
         anchoredConnection=root:GetPropertyChangedSignal("Anchored"):Connect(function()
@@ -6081,14 +6063,6 @@ local function startBrolyLoop()
             if LP.Character~=character then return false,"character instance changed (respawn/replaced)" end
             if not humanoid.Parent then return false,"Humanoid missing" end
             if humanoid.Health<=0 then return false,"player defeated" end
-            if humanoid.Health<=healthFloor then
-                local reason=string.format(
-                    "player HP safety floor reached (current=%.2f floor=%.2f start=%.2f)",
-                    humanoid.Health,healthFloor,baselineHP
-                )
-                addLog("BROLY V100 HP SAFETY STOP: "..reason)
-                return false,reason
-            end
             if not root.Parent or hrp()~=root then return false,"HumanoidRootPart missing or replaced" end
             local d=getPlayerData()
             if not d or tostring(d.SpawnDimension)~="Dimension 2" then return false,"player left Dimension 2" end
@@ -6246,7 +6220,7 @@ local function setBrolyAutoEnabled(enabled)
     S.brolyLastJoinAttemptAt=0
     S.brolyRejoinPending=false
     S.brolyArenaLastWaitLogAt=0
-    addLog("BROLY V100 AUTO FARM ON: Dimension 2 -> native join -> BossSpawn+60 -> anchored overhead facing down -> continuous E/R/F until stop/safety/boss defeat")
+    addLog("BROLY V100 AUTO FARM ON: Dimension 2 -> native join -> BossSpawn+60 -> anchored overhead facing down -> continuous E/R/F -> auto rejoin after death/defeat")
     addLog("BROLY JOIN: prefers Workspace.BossArena.ClickBox.Prompt; no slot-5 equip is sent")
     addLog("BROLY AUTO CONTROLLER: scheduling worker generation "..tostring(generation))
 
@@ -6298,6 +6272,8 @@ local function setBrolyAutoEnabled(enabled)
                             failedJoinAttempts=0
                             S.brolyLoopLastStopReason=nil
                             S.brolyNoBossSince=0
+                            S.brolyRejoinPending=true
+                            S.brolyLastJoinAttemptAt=0
                             addLog("BROLY AUTO CONTROLLER: respawn ready; will rejoin Dimension 2 boss arena")
                         end
                     end
@@ -6344,6 +6320,7 @@ local function setBrolyAutoEnabled(enabled)
 
                         if inArena and live and liveHP and liveHP.current>0 then
                             S.brolyNoBossSince=0
+                            S.brolyRejoinPending=false
                             if root.Anchored then
                                 if os.clock()-(S.brolyArenaLastWaitLogAt or 0)>=3 then
                                     S.brolyArenaLastWaitLogAt=os.clock()
@@ -6369,17 +6346,21 @@ local function setBrolyAutoEnabled(enabled)
                             end
                         elseif inArena and not live then
                             if S.brolyRejoinPending then
-                                S.brolyRejoinPending=false
-                                addLog("BROLY AUTO CONTROLLER: previous boss ended; requesting one next-round join")
-                                local joined,joinReason=runBrolyJoinAttempt()
-                                if joined then
-                                    failedJoinAttempts=0
-                                    addLog("BROLY AUTO CONTROLLER: next-round join confirmed; waiting for live Broli")
-                                else
-                                    failedJoinAttempts=failedJoinAttempts+1
-                                    addLog("BROLY AUTO JOIN WAIT: next-round join failed: "..tostring(joinReason))
+                                if os.clock()-(S.brolyLastJoinAttemptAt or 0)>=3 then
+                                    S.brolyLastJoinAttemptAt=os.clock()
+                                    addLog("BROLY AUTO CONTROLLER: previous boss ended or player respawned; requesting next-round join")
+                                    local joined,joinReason=runBrolyJoinAttempt()
+                                    if joined then
+                                        S.brolyRejoinPending=false
+                                        failedJoinAttempts=0
+                                        addLog("BROLY AUTO CONTROLLER: next-round join confirmed; waiting for live Broli")
+                                    else
+                                        S.brolyRejoinPending=true
+                                        failedJoinAttempts=failedJoinAttempts+1
+                                        addLog("BROLY AUTO JOIN WAIT: next-round join failed; will retry: "..tostring(joinReason))
+                                    end
                                 end
-                                task.wait(2)
+                                task.wait(1)
                             else
                                 if not S.brolyNoBossSince or S.brolyNoBossSince<=0 then
                                     S.brolyNoBossSince=os.clock()
@@ -6399,9 +6380,11 @@ local function setBrolyAutoEnabled(enabled)
                                 addLog("BROLY AUTO CONTROLLER: outside BossArena; starting native join attempt")
                                 local joined,joinReason=runBrolyJoinAttempt()
                                 if joined then
+                                    S.brolyRejoinPending=false
                                     failedJoinAttempts=0
                                     addLog("BROLY AUTO CONTROLLER: join confirmed; waiting for live Broli")
                                 else
+                                    S.brolyRejoinPending=true
                                     failedJoinAttempts=failedJoinAttempts+1
                                     if os.clock()-(S.brolyAutoLastWaitLogAt or 0)>=4 then
                                         S.brolyAutoLastWaitLogAt=os.clock()
@@ -10848,4 +10831,4 @@ local function buildUI()
 end
 
 buildUI()
-addLog("v100 ready - anchored overhead down-facing hold; continuous E/R/F; HP monitor starts before lift; 60% safety floor")
+addLog("v100 ready - continuous overhead E/R/F; no percentage HP stop; auto rejoin after player death or boss defeat")

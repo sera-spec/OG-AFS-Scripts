@@ -2,38 +2,40 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: V115 Lite
+## Current release: V116 Focused
 
-**V115 Lite contains only four tabs: Kurama, Broly, Fruits, and Logs.** It is a separate focused build, so the older full-panel release remains available.
+**V116 Focused contains only four tabs: Kurama, Broly, Fruits, and Logs.** It is a clean-up of the V115 Lite build that removes the large collection of obsolete Broly reconnaissance and experimental probes while retaining the active farming controller.
 
-- Source: [OG AFS Panel V115 Lite](releases/v115/OG_AFS_Panel_v115.lua)
-- Version loader: [loader_v115.lua](loader_v115.lua)
+- Source: [OG AFS Panel V116 Focused](releases/v116/OG_AFS_Panel_v116.lua)
+- Version loader: [loader_v116.lua](loader_v116.lua)
+- Previous focused build: [OG AFS Panel V115 Lite](releases/v115/OG_AFS_Panel_v115.lua)
 - Previous full-panel build: [OG AFS Panel V114](releases/v114/OG_AFS_Panel_v114.lua)
 - Previous full-panel loader: [loader_v114.lua](loader_v114.lua)
 
 ### Included features
 
 - **Kurama:** unified join/fight/repeat controller, Palm Rotation, aerial E/R/F burst, cooldown detection, session metrics, and join/power scans.
-- **Broly:** Auto Farm, 200 Damage + Reset and Normal modes, automatic join/rejoin, Palm X, boss/arena scans, damage-surface scan, and optional AoE trace diagnostics.
+- **Broly:** Auto Farm, 200 Damage + Reset and Normal modes, automatic join/rejoin, Palm X, overhead E/R/F, the active movement-freeze controller, a compact boss-status scan, and player HP/damage logs.
 - **Fruits:** automatic collection, one-time collection, nearest-fruit teleport, scan, interval, and maximum-distance settings.
-- **Logs:** session output, copy and clear controls, and quick Kurama/Broly/Fruit/join/arena diagnostics.
+- **Logs:** session output, copy and clear controls, and quick Kurama/Broly/Fruit/join scans.
 
-The training, quest, case, dimension travel, ESP, graphics optimizer, and spawned-mob grinder systems are not included in V115 Lite. The script also removes their tabs and background workers. Fruit collection pauses while Kurama or Broly automation owns character movement.
+The old Broly model/interaction/arena-geometry reconnaissance, deep AoE trace, damage-surface inventory, and standalone local-freeze, idle-hold, replication, nudge, and vertical-lift experiments are removed. The active Broly farm's movement-freeze logic is retained. Training, quests, cases, dimension travel, ESP, graphics optimizer, and spawned-mob grinder systems are not included. Fruit collection pauses while Kurama or Broly automation owns character movement.
 
-### Run V115 Lite
+### Run V116 Focused
 
 1. Stop any older OG AFS execution.
-2. Run the pinned V115 Lite loader below.
+2. Run the pinned V116 Focused loader below.
 3. Use the four navigation tabs. The default panel opens on Kurama.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/db4bd29d70831cd6dc9563c0fe89d277393ab562/loader_v115.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/21ab2fc121cc6fe82f4444aea5712b6e77d4d2a6/loader_v116.lua"))()
 ```
 
-The default `loader.lua` also points to V115 Lite. To use the previous full panel instead, run the pinned [V114 loader](loader_v114.lua).
+The default `loader.lua` also points to V116 Focused. To use the previous full panel instead, run the pinned [V114 loader](loader_v114.lua).
 
 ## Previous releases
 
+- [OG AFS Panel V115 Lite](releases/v115/OG_AFS_Panel_v115.lua)
 - [OG AFS Panel V114](releases/v114/OG_AFS_Panel_v114.lua)
 - [OG AFS Panel V113](releases/v113/OG_AFS_Panel_v113.lua)
 - [OG AFS Panel V112](releases/v112/OG_AFS_Panel_v112.lua)

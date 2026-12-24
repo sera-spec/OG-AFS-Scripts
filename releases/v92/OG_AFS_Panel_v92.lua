@@ -5984,6 +5984,7 @@ end
 local function setBrolyAutoEnabled(enabled)
     if not enabled then
         S.brolyAutoEnabled=false
+        S.brolyRejoinPending=false
         S.brolyAutoGeneration=(tonumber(S.brolyAutoGeneration) or 0)+1
         if S.brolyLoopOn then stopBrolyLoop("manual stop from Auto Farm toggle") end
         if S.brolyAutoToggleSet then S.brolyAutoToggleSet(false) end
@@ -6171,7 +6172,8 @@ local function setBrolyAutoEnabled(enabled)
                                 end
                             end
                             task.wait(1)
-                        end                        end
+                        end
+                        end
                     end
                 end
             end)

@@ -1,7 +1,7 @@
--- OG AFS pinned loader v77
--- Loads the immutable v77 source revision. Default repository loader.
+-- OG AFS pinned loader v78
+-- Loads the immutable v78 source revision. Default repository loader.
 
-local SCRIPT_URL = "https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/0fa7059aaf2f4cca78c79d3a13d0ef82bfccd9a7/releases/v77/OG_AFS_Panel_v77.lua"
+local SCRIPT_URL = "https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/613dd23c26a40f8445f0810f23fb9942e45279e6/releases/v78/OG_AFS_Panel_v78.lua"
 
 local ok, source = pcall(function()
     return game:HttpGet(SCRIPT_URL)

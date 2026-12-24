@@ -2,24 +2,23 @@
 
 This repository hosts versioned OG AFS client-side scripts.
 
-## Current release: v54
+## Current release: v55
 
-Source: [OG AFS Panel v54](releases/v54/OG_AFS_Panel_v54.lua)
+Source: [OG AFS Panel v55](releases/v55/OG_AFS_Panel_v55.lua)
 
-v54 updates the Dimension 2 Broli controller:
+v55 updates the Dimension 2 Broli controller:
 
-- During the repeating E -> R -> F sequence, the player remains directly above the moving Broli root at a default height of 50 studs.
-- The overhead controller follows Broli while the loop runs. There is no horizontal orbit.
-- The **Palm Rotation X** button queues a manual X action. The loop finishes its current E/R/F cycle, briefly moves to close range, sends X, measures Broli's displayed HP, then returns overhead.
-- Palm Rotation has a 12-second default minimum cooldown. The cooldown is configurable from the Broly tab.
-- The normal **Stop loop** button remains available.
-- The loop stops on manual request, player death/character change, leaving Dimension 2, missing Broli/root, input failure, or when player HP reaches the default 70% safety threshold.
+- Sets the default overhead follow height to 100 studs. The player tracks directly above the live Broli root with no horizontal orbit.
+- Keeps the repeating E -> R -> F sequence and the manual **Palm Rotation X** button. Palm X runs after the current E/R/F cycle, approaches Broli briefly, sends X, checks displayed boss HP, and returns overhead.
+- Retains the configurable 12-second default Palm Rotation minimum cooldown.
+- Removes the Broli player HP percentage threshold and automatic HP-percentage stop completely. There is no health-percentage cutoff.
+- Keeps manual **Stop loop**, player-death/character-change, leaving Dimension 2, missing boss/root, and input-failure stop conditions.
 - Existing Kurama and other automation systems are preserved.
 
-The Broli controller does not auto-join the World Boss encounter. The Palm Rotation action is manually requested; it is not automatically inserted into every E/R/F cycle. A sent key does not prove that the server registered a hit. v54 records boss-health changes for E, R, F, and Palm Rotation X.
+The Broli controller does not auto-join the World Boss encounter. Palm Rotation is manually requested, not automatically inserted into every E/R/F cycle. A sent key does not prove that the server registered a hit. v55 records boss-health changes for E, R, F, and Palm Rotation X.
 
-The loader pins the v54 source to immutable commit SHA:
-`778954927ebfe772366c2d8c9b65c439029f61dc`
+The loader pins the v55 source to immutable commit SHA:
+`48e15bbdd511f8700a4168e3ec3409341bbaf987`
 
 ## Previous releases
 

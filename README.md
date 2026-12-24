@@ -14,7 +14,7 @@ v84 replaces the v83 constraint-based Broly position hold after the avatar repea
 - Fixed target: 250 studs above the combat plane, Y=1110.15.
 - Repeating inputs: E -> R -> F only. No X/Palm, slot equip, or unknown remotes.
 - Uses one horizontal centering request while preserving current Y, then a mass-scaled impulse for the required vertical rise.
-- At the apex, a temporary `VectorForce` counters gravity. A temporary `AlignOrientation` holds the character upright.
+- At the apex, a temporary `VectorForce` counters gravity. A temporary `AlignOrientation` holds the character upright. If the old farm left the Humanoid in `FallingDown`, v84 requests the `GettingUp` state before the lift.
 - Does not set `Anchored=true`, continuously rewrite CFrame, or directly assign assembly velocity.
 - Stops on character replacement/death, leaving Dimension 2, missing Broli/hold objects, anchoring changes, or excessive horizontal/vertical drift.
 - Stops and destroys the temporary force/attachment/orientation objects when manually stopped or when a safety check fails.
@@ -47,7 +47,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scri
 
 The pinned loader uses immutable source commit:
 
-d29cabac63e66dae79f8534344e3deae6df3824a
+2b86e5f911ad4a2e28db47150fc73fb1e06fef7a
 
 The default `loader.lua` also points to v84. Use `loader_v84.lua` to avoid stale executor caches.
 

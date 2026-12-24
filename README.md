@@ -2,11 +2,11 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v68
+## Current release: v69
 
-Source: [OG AFS Panel v68](releases/v68/OG_AFS_Panel_v68.lua)
+Source: [OG AFS Panel v69](releases/v69/OG_AFS_Panel_v69.lua)
 
-v68 adds a 10-second readiness wait before starting the Broli AoE trace. It reports which required object is missing, tolerates a missing Broli Animator while retaining HitPart/HP monitoring, and prints the version in the panel header and Logs. The v67 visible version label and all v66 diagnostics are retained.
+v69 adds focused, read-only diagnostics for the ranged-candidate animation `5065109545`, `Workspace.BossArena.Broli.Head.Blast`, `Workspace.MouseIgnore.HitBox`, and `Workspace.MouseIgnore.Ball.Explosion`. It correlates each HP loss with a 3-second pre/post event window, captures HitPart/contact-part/player-root positions in the same touch callback, and aggregates repetitive touch output. v68's 10-second trace readiness wait and visible version indicator are retained.
 
 v67 adds the visible version label to the panel header and Logs.
 
@@ -20,13 +20,16 @@ v66 narrows the Broli AoE diagnostic trace to the exact `Workspace.MouseIgnore.H
 - Retains Action-priority animation start/stop events and local player health-loss correlation.
 - Does not invoke remotes, modify the HitPart, suppress attacks, or provide invulnerability.
 
-### v66 test procedure
+### v69 test procedure
 
-1. Enter Dimension 2 and open the Broli tab.
-2. Press **Trace AoE 30s**.
-3. Optionally press **Freeze Broli 10s** after starting the trace, as in the previous test.
-4. Let the trace capture one or more damage events.
-5. Copy the Logs tab output. Prioritize lines beginning with `BROLY AOE HITPART`, `BROLY AOE HITPART WOOSH`, `BROLY AOE DAMAGE CORRELATION`, and `BROLY AOE RECENT HITPART`.
+1. Stop any older OG AFS execution, then execute the pinned loader.
+2. Confirm the panel header and Logs say **v69**.
+3. Enter Dimension 2, let Broli finish loading, and press **Trace AoE 30s**.
+4. Do not press **Freeze Broli** during this test. We need the unmodified attack sequence.
+5. Let the trace capture one or more HP-loss events.
+6. Copy the Logs output. Prioritize `BROLY AOE RANGED CANDIDATE`, `BROLY AOE TARGET`, `BROLY AOE TOUCH AGGREGATE`, and `BROLY AOE DAMAGE +/-3s WINDOW`.
+
+The trace is observational only. It does not invoke remotes, modify hitboxes, suppress attacks, or provide invulnerability.
 
 The key unanswered question is whether the observed HitPart physically contacts the character or is only a visual/positional effect. A logged `Touched` event would support contact, but absence of that event would not by itself prove that the part is unrelated to damage.
 
@@ -40,10 +43,11 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scri
 
 The loader pins the script to immutable source commit:
 
-`4216da88ad76f9876bc7d8e6d2e9fc02b182e9a2`
+`d62c4f825dfc38570c8071b56899ac113a53577f`
 
 ## Previous releases
 
+- [OG AFS Panel v68](releases/v68/OG_AFS_Panel_v68.lua)
 - [OG AFS Panel v67](releases/v67/OG_AFS_Panel_v67.lua)
 - [OG AFS Panel v66](releases/v66/OG_AFS_Panel_v66.lua)
 

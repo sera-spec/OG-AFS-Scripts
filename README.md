@@ -2,62 +2,59 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: v83
+## Current release: v84
 
-Source: [OG AFS Panel v83](releases/v83/OG_AFS_Panel_v83.lua)
+Source: [OG AFS Panel v84](releases/v84/OG_AFS_Panel_v84.lua)
 
-v83 adds a Broly E/R/F-only auto-farm loop. It positions the unanchored character at the fixed arena center, 250 studs above the scanned combat-plane reference by default, then uses AlignPosition and AlignOrientation constraints to hold position and face downward while repeating E -> R -> F.
+v84 replaces the v83 constraint-based Broly position hold after the avatar repeatedly fell or was snapped away from the elevated target. The new farm uses a mass-scaled `ApplyImpulse` to reach the 250-stud target, then a temporary world-relative `VectorForce` to counter gravity. The character is kept upright, and the old `AlignPosition` hold and upside-down facing frame are removed.
 
-The Physics Lift diagnostic remains available: 
-- Requires a living character with an unanchored HumanoidRootPart and a finite assembly mass.
-- Applies one mass-scaled upward impulse calculated for an approximately 20-stud ballistic rise.
-- Requires observable upward movement before accepting the apex, then cancels residual vertical velocity with a small counter-impulse.
-- Creates a temporary world-relative VectorForce at the assembly center of mass to counter gravity for up to 5 seconds.
-- Ends the hold early if the character, Humanoid, root, force, or attachment is removed or replaced; if the root becomes anchored; or if drift from the hold position exceeds 3 studs.
-- Keeps the character unanchored and does not set AssemblyLinearVelocity, WalkSpeed, JumpPower, JumpHeight, or AutoRotate.
-- Removes the temporary VectorForce and Attachment on completion, manual stop, early abort, or script shutdown.
-- Does not invoke remotes or change server-side scripts.
+### Broly E/R/F auto farm
 
-Roblox documents ApplyImpulse as an instantaneous assembly impulse and notes that a client-side call has no effect when the assembly is server-owned. VectorForce applies constant force to an assembly; this test uses it briefly to counter gravity near the apex. The second account must verify whether the movement and five-second hold replicate. A local result alone does not prove server acceptance.
+- Fixed arena reference: X=-1639.40, Z=-2034.91, base Y=860.15.
+- Fixed target: 250 studs above the combat plane, Y=1110.15.
+- Repeating inputs: E -> R -> F only. No X/Palm, slot equip, or unknown remotes.
+- Uses one horizontal centering request while preserving current Y, then a mass-scaled impulse for the required vertical rise.
+- At the apex, a temporary `VectorForce` counters gravity. A temporary `AlignOrientation` holds the character upright.
+- Does not set `Anchored=true`, continuously rewrite CFrame, or directly assign assembly velocity.
+- Stops on character replacement/death, leaving Dimension 2, missing Broli/hold objects, anchoring changes, or excessive horizontal/vertical drift.
+- Stops and destroys the temporary force/attachment/orientation objects when manually stopped or when a safety check fails.
+- The auto controller suspends after unexpected safety failures rather than repeatedly restarting into the same failure.
 
-### v83 Broly auto-farm test procedure
+### Kurama-tab auto-start
 
-1. Stop any older OG AFS execution and run the v83 loader.
-2. Confirm the panel header and Logs say **v83**.
-3. Test in a safe, flat area away from Broly. Have the second account keep your avatar in view.
-4. In the Broly tab, keep Height at 250 and Key gap at 0.45 initially. Press **Start E/R/F Farm** once. The farm sends only E, R, and F. Do not start other movement diagnostics at the same time.
-5. Have the second account verify that your avatar appears at the arena-center target and remains there while E -> R -> F repeats. Use **Stop Farm** to remove the constraints and release the hold.
-6. Send the `BROLY AUTO FARM` START, CAST, CYCLE, HIT/NO DAMAGE, OFF, or ERROR lines. State what the second account saw and whether the avatar stayed at the target.
+The Kurama tab has a separate **Broly Auto Farm** toggle. When enabled, it waits until the player is alive in Dimension 2 and an active `Workspace.BossArena.Broli` model is present, then starts the E/R/F farm. If the player is defeated, it waits for a new character before checking again.
 
-The **Stop Farm** button removes the temporary AlignPosition/AlignOrientation constraints and restores the original local movement-rotation settings.
+This toggle detects an active Broli. It does **not** activate an unknown portal or perform an unverified join interaction. After a respawn outside Dimension 2, enter the Broli arena again. Kurama Unified Auto Boss Farm and Broly Auto Farm are mutually exclusive.
+
+### First test procedure
+
+1. Stop any older OG AFS execution and run the v84 loader.
+2. Confirm the panel header and Logs say **v84**.
+3. Enter Dimension 2 and join an active Broli arena normally.
+4. In the Kurama tab, enable **Broly Auto Farm**, or use **Start Farm** in the compact Broly tab.
+5. Have the second account watch whether the avatar rises to the 250-stud target, remains upright, and stays near the fixed arena center while E -> R -> F repeats.
+6. Use **Stop Farm** or disable the Kurama-tab toggle to stop. Send the `BROLY AUTO FARM` LIFT START, IMPULSE, ASCENT, APEX, HOLD START, CAST, CYCLE, HIT/NO DAMAGE, OFF, or ERROR lines.
+
+**Important limitation:** `ApplyImpulse` and `VectorForce` are client-side physics operations. A local log does not prove that the server accepted the movement. A second account must verify replication. This farm is not a damage-immunity feature and may still take Broli damage.
+
 ## Execute
 
-Use the version-specific loader:
+Use the version-specific pinned loader:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v83.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader_v84.lua"))()
 ```
 
-The loader pins the script to immutable source commit:
+The pinned loader uses immutable source commit:
 
-36eec842e838541de8ce7dc1ca53f532447f1e43
+d29cabac63e66dae79f8534344e3deae6df3824a
 
-The default `loader.lua` also points to v83. Use `loader_v83.lua` to avoid stale executor caches.
-
-
-### v83 limitations
-
-- The arena reference is fixed at X=-1639.40, Z=-2034.91, base Y=860.15. At the default height of 250 studs, the target Y is 1110.15.
-- The height field remains configurable from 25 to 300 studs. The key gap is configurable from 0.25 to 1.5 seconds.
-- The loop only sends E, R, and F. It does not queue Palm Rotation X or equip a slot.
-- The player remains unanchored. The script makes one CFrame position request and then uses temporary AlignPosition/AlignOrientation constraints. It does not continuously rewrite CFrame or directly assign assembly velocity.
-- The constraints are local client-created objects. A second account must verify the movement and hold; local success alone does not prove server acceptance or damage immunity.
-- The loop stops if the character dies or changes, the player leaves Dimension 2, Broli disappears, a hold constraint is removed, or position drift exceeds 20 studs.
+The default `loader.lua` also points to v84. Use `loader_v84.lua` to avoid stale executor caches.
 
 ## Previous releases
 
+- [OG AFS Panel v83](releases/v83/OG_AFS_Panel_v83.lua)
 - [OG AFS Panel v82](releases/v82/OG_AFS_Panel_v82.lua)
-- [OG AFS Panel v81](releases/v81/OG_AFS_Panel_v81.lua)
 - [OG AFS Panel v81](releases/v81/OG_AFS_Panel_v81.lua)
 - [OG AFS Panel v79](releases/v79/OG_AFS_Panel_v79.lua)
 - [OG AFS Panel v73](releases/v73/OG_AFS_Panel_v73.lua)

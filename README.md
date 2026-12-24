@@ -19,7 +19,7 @@ v53 updates the Dimension 2 Broli controller based on the v52 test results:
 The controller does not auto-join the World Boss encounter. Sending a key is not proof that the game registered a hit; v53 logs boss HP changes so hit registration can be evaluated. Actual live executor behavior remains unverified.
 
 The loader pins the v53 source to immutable commit SHA:
-`4f5b2a086f5bb39bf4b2b85ba01190f7df84130e`
+`b59cc4471d42aeaea65047c96e1bcdf786681ca7`
 
 ## Previous releases
 

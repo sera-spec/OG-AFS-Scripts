@@ -1,7 +1,7 @@
 -- OG AFS pinned loader v85
 -- Loads the immutable v85 source revision. Use this path to avoid stale executor caches.
 
-local SCRIPT_URL = "https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/dfa09a99b404f278ca120cb382c97e6a6ea82834/releases/v85/OG_AFS_Panel_v85.lua"
+local SCRIPT_URL = "https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/1dec057e7e494e08df0c80dfdc0c4f03b3f3e34c/releases/v85/OG_AFS_Panel_v85.lua"
 
 local ok, source = pcall(function()
     return game:HttpGet(SCRIPT_URL)

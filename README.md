@@ -28,7 +28,7 @@ The old Broly model/interaction/arena-geometry reconnaissance, deep AoE trace, d
 3. Use the four navigation tabs. The default panel opens on Kurama.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/21ab2fc121cc6fe82f4444aea5712b6e77d4d2a6/loader_v116.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/149de9e7e240af139ed10b5f354c6bc2053d75c0/loader_v116.lua"))()
 ```
 
 The default `loader.lua` also points to V116 Focused. To use the previous full panel instead, run the pinned [V114 loader](loader_v114.lua).

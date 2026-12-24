@@ -2,39 +2,43 @@
 
 Versioned client-side scripts for **Original Anime Fighting Simulator (OG AFS)**.
 
-## Current release: V116 Focused
+## Current release: V117 Physics Hold
 
-**V116 Focused contains only four tabs: Kurama, Broly, Fruits, and Logs.** It is a clean-up of the V115 Lite build that removes the large collection of obsolete Broly reconnaissance and experimental probes while retaining the active farming controller.
+**V117 contains four tabs: Kurama, Broly, Fruits, and Logs.** It retains the V116 focused feature set and changes Broly's aerial movement so the player is not held overhead by an anchored root and repeated CFrame corrections.
 
-- Source: [OG AFS Panel V116 Focused](releases/v116/OG_AFS_Panel_v116.lua)
-- Version loader: [loader_v116.lua](loader_v116.lua)
-- Previous focused build: [OG AFS Panel V115 Lite](releases/v115/OG_AFS_Panel_v115.lua)
+- Source: [OG AFS Panel V117 Physics Hold](releases/v117/OG_AFS_Panel_v117.lua)
+- Version loader: [loader_v117.lua](loader_v117.lua)
+- Previous focused build: [OG AFS Panel V116 Focused](releases/v116/OG_AFS_Panel_v116.lua)
+- Earlier focused build: [OG AFS Panel V115 Lite](releases/v115/OG_AFS_Panel_v115.lua)
 - Previous full-panel build: [OG AFS Panel V114](releases/v114/OG_AFS_Panel_v114.lua)
-- Previous full-panel loader: [loader_v114.lua](loader_v114.lua)
 
 ### Included features
 
 - **Kurama:** unified join/fight/repeat controller, Palm Rotation, aerial E/R/F burst, cooldown detection, session metrics, and join/power scans.
-- **Broly:** Auto Farm, 200 Damage + Reset and Normal modes, automatic join/rejoin, Palm X, overhead E/R/F, the active movement-freeze controller, a compact boss-status scan, and player HP/damage logs.
+- **Broly:** Auto Farm, 200 Damage + Reset and Normal modes, automatic join/rejoin, Palm X, overhead E/R/F, active boss movement freeze, compact boss-status scan, and player HP/damage logs.
+- **Broly movement change:** uses Humanoid MoveTo for launch-point positioning, ApplyImpulse for ascent, and an unanchored VectorForce feedback hold for the overhead phase. Palm temporarily suspends the hold force and uses it to recover to the overhead point.
 - **Fruits:** automatic collection, one-time collection, nearest-fruit teleport, scan, interval, and maximum-distance settings.
 - **Logs:** session output, copy and clear controls, and quick Kurama/Broly/Fruit/join scans.
 
-The old Broly model/interaction/arena-geometry reconnaissance, deep AoE trace, damage-surface inventory, and standalone local-freeze, idle-hold, replication, nudge, and vertical-lift experiments are removed. The active Broly farm's movement-freeze logic is retained. Training, quests, cases, dimension travel, ESP, graphics optimizer, and spawned-mob grinder systems are not included. Fruit collection pauses while Kurama or Broly automation owns character movement.
+The old Broly model/interaction/arena-geometry reconnaissance, deep AoE trace, damage-surface inventory, and standalone local-freeze, idle-hold, replication, nudge, and vertical-lift experiments remain removed. Training, quests, cases, dimension travel, ESP, graphics optimizer, and spawned-mob grinder systems are not included. Fruit collection pauses while Kurama or Broly automation owns character movement.
 
-### Run V116 Focused
+**Physics limitation:** This build keeps the character unanchored during the overhead hold and uses a physical force rather than a fixed anchored CFrame. Roblox normally gives clients network ownership of nearby unanchored character physics, but a game server can still override or validate movement. This does not guarantee immunity from Broly damage or prove the server accepted every position update. Test in-game and inspect the V117 physics-hold logs.
+
+### Run V117 Physics Hold
 
 1. Stop any older OG AFS execution.
-2. Run the pinned V116 Focused loader below.
+2. Run the pinned V117 loader below.
 3. Use the four navigation tabs. The default panel opens on Kurama.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/149de9e7e240af139ed10b5f354c6bc2053d75c0/loader_v116.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/cc15c32ae8ed6f75864cedd05ca1222f871c64f8/loader_v117.lua"))()
 ```
 
-The default `loader.lua` also points to V116 Focused. To use the previous full panel instead, run the pinned [V114 loader](loader_v114.lua).
+The default `loader.lua` also points to V117 Physics Hold. To use the previous focused build, run the pinned [V116 loader](loader_v116.lua). To use the previous full panel, run the pinned [V114 loader](loader_v114.lua).
 
 ## Previous releases
 
+- [OG AFS Panel V116 Focused](releases/v116/OG_AFS_Panel_v116.lua)
 - [OG AFS Panel V115 Lite](releases/v115/OG_AFS_Panel_v115.lua)
 - [OG AFS Panel V114](releases/v114/OG_AFS_Panel_v114.lua)
 - [OG AFS Panel V113](releases/v113/OG_AFS_Panel_v113.lua)

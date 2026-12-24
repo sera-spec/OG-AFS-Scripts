@@ -2,21 +2,28 @@
 
 This repository hosts versioned OG AFS client-side scripts.
 
-## Current release: v63
+## Current release: v64
 
-Source: [OG AFS Panel v63](releases/v63/OG_AFS_Panel_v63.lua)
+Source: [OG AFS Panel v64](releases/v64/OG_AFS_Panel_v64.lua)
 
-v63 fixes the Broly-tab layout so the freeze controls are visible without scrolling:
+v64 adds a 30-second read-only Broli AoE trace:
 
-- **Freeze Broli 10s** and **Restore Broli** have been moved to the visible upper portion of the diagnostics card.
-- The control positions are within the Broly page's current 314-pixel visible content area.
-- The freeze remains a reversible client-side root/Humanoid property experiment. It does not guarantee that server-side Broli AI stops or that player damage is prevented.
-- All v62 local freeze monitoring/restoration behavior and previous range tests, damage monitoring, arena scanner, combat loop, Palm X, and Kurama systems are retained.
+- Captures Broli Animator AnimationPlayed events and animation IDs.
+- Samples currently playing animation tracks once per second.
+- Watches Workspace.DescendantAdded for nearby particle emitters, trails, beams, sounds, explosions, highlights, attachments, and named attack/effect objects.
+- When the local player's Humanoid loses health, logs Broli's position/distance, the player's position, recent animation IDs, recent effect candidates, and currently playing tracks.
+- Trace can run while the local Broli root-freeze test is active. Start Trace AoE 30s first, then Freeze Broli 10s.
+- Stop AoE Trace disconnects the listeners. Panel shutdown also disconnects them.
+- This is read-only instrumentation. It does not invoke remotes, disable server attack code, or claim to prevent damage.
 
-Loader pins v63 to immutable source commit:
-`0e18104ee4c572097899690b6c8a5152fcbe0473`
+Existing v63 local Broli freeze/restore controls, v61 350/500-stud idle tests and remote inventory, damage monitoring, arena scanner, E/R/F loop, Palm X, and Kurama systems are retained.
+
+Loader pins v64 to immutable source commit:
+`f91015be2661b2ab025a9facb6a5a402a313f90e`
 
 ## Previous releases
+
+- [OG AFS Panel v63](releases/v63/OG_AFS_Panel_v63.lua)
 
 - [OG AFS Panel v62](releases/v62/OG_AFS_Panel_v62.lua)
 
@@ -46,6 +53,18 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scri
 - Hosting the script remotely does not reduce the amount of Lua code the executor must compile.
 - The repository is public. Never place Roblox session cookies, passwords, access tokens, or other secrets in it.
 
+
+## Execute
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/loader.lua"))()
+```
+
+## Notes
+
+- The loader checks download, compilation, and runtime errors.
+- Hosting the script remotely does not reduce the amount of Lua code the executor must compile.
+- The repository is public. Never place Roblox session cookies, passwords, access tokens, or other secrets in it.
 
 ## Execute
 

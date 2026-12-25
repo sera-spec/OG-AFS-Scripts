@@ -2648,7 +2648,8 @@ local function autoSpinScanPods()
                 end
             end
         elseif object:IsA("BasePart")
-            and object.Name:lower():find("pod", 1, true)
+            and (object.Name:lower():find("pod", 1, true)
+                or object.Name:lower():find("cyan", 1, true))
             and not object:FindFirstAncestorWhichIsA("Model") then
             if not seen[object] and autoSpinIsCyanPod(object) then
                 seen[object] = true

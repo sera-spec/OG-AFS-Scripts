@@ -106,11 +106,15 @@ if type(loadstring) ~= "function" then
     return
 end
 
-local compileOK, compiledOrError = pcall(function()
+local compileOK, compiledOrError, compileError = pcall(function()
     return loadstring(source)
 end)
-if not compileOK or type(compiledOrError) ~= "function" then
-    report("COMPILE FAILED: " .. tostring(compiledOrError), true)
+if not compileOK then
+    report("COMPILE FAILED: loadstring threw an error: " .. tostring(compiledOrError), true)
+    return
+end
+if type(compiledOrError) ~= "function" then
+    report("COMPILE FAILED: " .. tostring(compileError or compiledOrError or "loadstring returned no function and no error text"), true)
     return
 end
 report("Compilation passed. Starting panel...")

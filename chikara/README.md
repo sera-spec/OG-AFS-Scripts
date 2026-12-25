@@ -1,21 +1,32 @@
 # OG AFS Chikara Collector
 
-## V8.1
+## V8.2
 
-The full V8 panel with the Quick Spin tab updated to target the reward interface confirmed by the diagnostic:
+V8.2 preserves the V8.1 collector and Quick Spin features, and adds a **TRAIN** tab for teleporting to detected training locations in OG Anime Fighting Simulator (PlaceId `96421233158026`).
+
+### Download
+
+[OG_AFS_CHIKARA_CRATE_AUTO_COLLECTOR_V8_2.lua](https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/chikara/OG_AFS_CHIKARA_CRATE_AUTO_COLLECTOR_V8_2.lua)
+
+### Training tab
+
+- Press **TRAIN** and then **SCAN**.
+- The scanner checks client-visible training folders, CollectionService tags, training-related attributes, and explicit training/equipment object names.
+- Search the discovered list, then select a destination to teleport.
+- The list refreshes while the TRAIN tab is open.
+
+The scanner intentionally does not copy coordinates or a training-area list from a different Anime Fighting Simulator experience. It only uses map objects currently replicated to the client. If a location is missing from the list, send the **TRAINING SCAN** line from the panel log so its actual map hierarchy can be added precisely.
+
+### Quick Spin
+
+Quick Spin targets the diagnostic-confirmed reward interface:
 
 `Players.LocalPlayer.PlayerGui.Main.ObtainGranted.Champions`
 
-Quick Spin now attempts to shorten matching local animations created through both `TweenService:Create` and the legacy `GuiObject` tween methods (`TweenPosition`, `TweenSize`, and `TweenSizeAndPosition`). The rest of the V8 collector, multi-key Auto Skill, fruit scanner, searchable entity list, and responsive mobile scaling are preserved.
+It shortens matching local presentation animations. It does not change server roll timing, results, odds, currency, costs, or cooldowns. The roughly four-second reward-update intervals may remain if those are driven by server-side sequencing rather than local tweens.
 
-### Use
+### Requirements and limits
 
-Copy [OG_AFS_CHIKARA_CRATE_AUTO_COLLECTOR_V8_1.lua](https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/chikara/OG_AFS_CHIKARA_CRATE_AUTO_COLLECTOR_V8_1.lua) and execute it in place of V8.
+Executor support for `fireclickdetector` is required for crate collection. Auto Skill requires `keypress` and `keyrelease`, or `keytap`. Quick Spin hook support depends on `hookfunction` and `newcclosure`.
 
-Open the **QUICK SPIN** tab, select a speed, and enable it before doing a normal X10 spin. The scan output should show **CHAMPION REWARD UI: FOUND** and the shortened tween counters should increase when the reward popup animates.
-
-### Limits
-
-This only changes local presentation animations. It does not change the server's roll sequence, award results, odds, cost, currency, or cooldown. The approximately four-second gaps between the reward text updates seen in the diagnostic may remain because those gaps are not proven to be tween duration.
-
-Executor support for `hookfunction` and `newcclosure` is required. This script has been reviewed against the supplied logs and source, but has not been runtime-tested inside Roblox.
+The script has been checked against the saved source and diagnostic logs, but has not been runtime-tested inside Roblox.

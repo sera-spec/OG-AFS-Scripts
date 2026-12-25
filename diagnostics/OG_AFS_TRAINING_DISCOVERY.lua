@@ -33,7 +33,12 @@ local SEARCH_TERMS = {
     "chakratree", "ramen", "deathbook", "waterfall", "temple",
     "demonfox", "sakura", "meditation", "coffin", "shrine",
     "innerworld", "demoncastle", "kamehouse", "trainingspot",
-    "trainingzone", "trainingarea"
+    "trainingzone", "trainingarea", "beach", "lowerfiveweb",
+    "mountain", "ironmountain", "prisonrealm", "dungeon",
+    "evolution", "academy", "warship", "hotspring",
+    "weight", "punch", "sparring", "benchpress", "treadmill",
+    "island", "waterfall", "deathbook", "planet", "meteor",
+    "tower", "coffinboat", "foxlair", "realm"
 }
 
 local lines = {}
@@ -194,7 +199,7 @@ local function scanMapRoot(root, label, generation)
 
         local isContainer = object:IsA("Folder") or object:IsA("Model") or object:IsA("BasePart")
         if isContainer then
-            local matched, matchedTerm = hasSearchTerm(object.Name)
+            local matched, matchedTerm = hasSearchTerm(object.Name .. " " .. getPath(object))
             local tags = getTags(object)
             local attributes = getAttributes(object)
             local tagged = tags ~= ""
@@ -223,6 +228,19 @@ local function scanMapRoot(root, label, generation)
                         clean(getInteractionSummary(object), 240)
                     ))
                 end
+            end
+        end
+
+        if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
+            local labelText = ""
+            pcall(function() labelText = object.Text end)
+            local textMatched, textTerm = hasSearchTerm(labelText)
+            if textMatched and candidateCount < CONFIG.MaxMapCandidates then
+                candidateCount += 1
+                push(string.format(
+                    "%s WORLD LABEL | %s | text=%s | term=%s",
+                    label, getPath(object), clean(labelText, 150), tostring(textTerm)
+                ))
             end
         end
 

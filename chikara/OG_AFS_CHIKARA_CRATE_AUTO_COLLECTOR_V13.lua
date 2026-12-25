@@ -2686,8 +2686,15 @@ local function autoSpinFindX10Button()
             local directX10 = compact:find("x10", 1, true) ~= nil
                 or compact:find("10x", 1, true) ~= nil
                 or compact:find("open10", 1, true) ~= nil
+                or compact:find("10open", 1, true) ~= nil
+                or compact:find("10times", 1, true) ~= nil
+                or compact:find("10roll", 1, true) ~= nil
+                or compact:find("10spin", 1, true) ~= nil
                 or compact:find("tenopens", 1, true) ~= nil
-            local plainTen = compact == "10" or compact == "ten"
+            local compactText = buttonText:lower():gsub("[%s%p]", "")
+            local compactName = buttonName:lower():gsub("[%s%p]", "")
+            local plainTen = compactText == "10" or compactText == "ten"
+                or compactName == "10" or compactName == "ten"
 
             local contextParts = {}
             local ancestor = object.Parent
@@ -2872,7 +2879,7 @@ local function updateAutoSpinSelectionUI()
     scanAutoSpinNow()
 end
 
-local function stopAutoSpin()
+stopAutoSpin = function()
     local wasRunning = autoSpinRunning
     autoSpinRunning = false
     autoSpinGeneration += 1

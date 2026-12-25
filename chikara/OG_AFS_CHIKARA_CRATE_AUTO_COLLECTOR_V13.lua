@@ -2531,11 +2531,11 @@ end
 
 local function autoSpinHasPadContext(path)
     local lower = tostring(path or ""):lower()
+    -- Require an actual Cyan/Pad/Pod name; do not treat every cyan object
+    -- somewhere inside a whole Dimension model as a spin destination.
     return lower:find("cyan", 1, true) ~= nil
         or lower:find("pad", 1, true) ~= nil
         or lower:find("pod", 1, true) ~= nil
-        or lower:find("dimension", 1, true) ~= nil
-        or lower:find("dim", 1, true) ~= nil
 end
 
 local function autoSpinGetPadRoot(instance)

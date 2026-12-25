@@ -2816,9 +2816,11 @@ local function scanAutoSpinNow()
         return 0
     end
 
+    local x10Button = autoSpinFindX10Button()
     local lines = {
         string.format("SELECTED: DIMENSIONAL CYAN PAD %d", selectedPadNumber),
         string.format("CYAN PAD CANDIDATES FOUND: %d", #targets),
+        "X10 UI: " .. (x10Button and autoSpinPath(x10Button) or "not currently visible"),
         ""
     }
 
@@ -2895,16 +2897,21 @@ local function startAutoSpin()
     if autoSpinRunning then return end
 
     local target, allTargets, matchCount = autoSpinGetSelectedTarget()
-    if not target then
-        scanAutoSpinNow()
-        log("Auto Spin not started: selected Dimensional Cyan Pad " .. tostring(selectedPadNumber) .. " was not detected.")
-        return
-    end
+    local alreadyOpenX10 = autoSpinFindX10Button() ~= nil
 
-    local moved, moveError = autoSpinTeleportToPad(target)
-    if not moved then
-        log("Auto Spin not started: " .. tostring(moveError))
+    if target then
+        local moved, moveError = autoSpinTeleportToPad(target)
+        if not moved then
+            log("Auto Spin not started: " .. tostring(moveError))
+            return
+        end
+    elseif not alreadyOpenX10 then
+        scanAutoSpinNow()
+        log("Auto Spin not started: selected Pad " .. tostring(selectedPadNumber)
+            .. " was not detected and no X10 menu is already open.")
         return
+    else
+        log("AUTO SPIN: selected pad not visible, using the already-open X10 menu.")
     end
 
     autoSpinRunning = true
@@ -2917,7 +2924,7 @@ local function startAutoSpin()
 
     log(string.format(
         "AUTO SPIN STARTED | selected Dimensional Cyan Pad %d | %s",
-        selectedPadNumber, target.path
+        selectedPadNumber, target and target.path or "already-open X10 menu"
     ))
     if matchCount and matchCount > 1 then
         log(string.format("Pad %d has %d candidates. Chose the nearest candidate with an interaction.", selectedPadNumber, matchCount))
@@ -2943,23 +2950,23 @@ local function startAutoSpin()
                     task.wait(1)
                 end
             else
-                if firstOpen or os.clock() - autoSpinLastOpenAttempt >= 3 then
+                if target and (firstOpen or os.clock() - autoSpinLastOpenAttempt >= 3) then
                     autoSpinLastOpenAttempt = os.clock()
                     local opened, openError = autoSpinOpenPad(target)
                     if not opened then log("AUTO SPIN OPEN PAD FAILED: " .. tostring(openError)) end
-                    firstOpen = false
                 end
 
                 if os.clock() - autoSpinLastNoButtonLog >= 5 then
                     autoSpinLastNoButtonLog = os.clock()
-                    log("AUTO SPIN: waiting for the exact X10 UI button. If absent, the saved POD X10 diagnostic is needed.")
+                    log(target
+                        and "AUTO SPIN: waiting for the exact X10 UI button."
+                        or "AUTO SPIN: X10 menu was lost and the selected pad is not visible.")
                 end
                 task.wait(0.4)
             end
         end
     end)
 end
-
 autoSpinStatusLabel = Instance.new("TextLabel")
 autoSpinStatusLabel.Name = "AutoSpinStatus"
 autoSpinStatusLabel.Size = UDim2.new(1, -16, 0, 24)
@@ -3029,7 +3036,7 @@ autoSpinScanButton.BackgroundColor3 = Color3.fromRGB(45, 105, 170)
 autoSpinScanButton.TextColor3 = Color3.new(1, 1, 1)
 autoSpinScanButton.Font = Enum.Font.GothamBold
 autoSpinScanButton.TextSize = 9
-autoSpinScanButton.Text = "SCAN CYAN PADS + X10 UI"
+autoSpinScanButton.Text = "SCAN CYAN PADS + X10 BUTTON"
 autoSpinScanButton.Parent = autoSpinPage
 Instance.new("UICorner", autoSpinScanButton).CornerRadius = UDim.new(0, 5)
 autoSpinScanButton.MouseButton1Click:Connect(scanAutoSpinNow)

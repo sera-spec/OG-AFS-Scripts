@@ -1067,17 +1067,28 @@ local function scanTrainingAreas()
         if ok and tagged then
             for _, object in ipairs(tagged) do
                 if isInsideWorkspace(object) then
-                    if object:IsA("Folder") then
+                    if object:IsA("Folder")
+                        or (object:IsA("Model") and isTrainingFolderName(object.Name)) then
                         addFromContainer(object, 0)
-                    elseif object:IsA("Model") or object:IsA("BasePart") then
+                    else
                         local candidate = object
-                        if object:IsA("BasePart") then
-                            local model = object:FindFirstAncestorWhichIsA("Model")
+                        if not (candidate:IsA("Model") or candidate:IsA("BasePart")) then
+                            candidate = candidate:FindFirstAncestorWhichIsA("Model")
+                                or candidate:FindFirstAncestorWhichIsA("BasePart")
+                        end
+                        if candidate and candidate:IsA("BasePart") then
+                            local model = candidate:FindFirstAncestorWhichIsA("Model")
                             if model and (isTrainingObjectName(model.Name) or hasTrainingAncestor(model)) then
                                 candidate = model
                             end
                         end
-                        addTrainingCandidate(candidate, "tag")
+                        if candidate then
+                            if candidate:IsA("Model") and isTrainingFolderName(candidate.Name) then
+                                addFromContainer(candidate, 0)
+                            else
+                                addTrainingCandidate(candidate, "tag")
+                            end
+                        end
                     end
                 end
             end
@@ -1088,11 +1099,20 @@ local function scanTrainingAreas()
     for _, object in ipairs(descendants) do
         if hasTrainingAttribute(object) then
             local candidate = object
-            if not (candidate:IsA("Model") or candidate:IsA("BasePart")) then
-                candidate = candidate:FindFirstAncestorWhichIsA("Model")
-            end
-            if candidate then
-                addTrainingCandidate(candidate, "attributes")
+            if candidate:IsA("Folder") and isTrainingFolderName(candidate.Name) then
+                addFromContainer(candidate, 0)
+            else
+                if not (candidate:IsA("Model") or candidate:IsA("BasePart")) then
+                    candidate = candidate:FindFirstAncestorWhichIsA("Model")
+                        or candidate:FindFirstAncestorWhichIsA("BasePart")
+                end
+                if candidate then
+                    if candidate:IsA("Model") and isTrainingFolderName(candidate.Name) then
+                        addFromContainer(candidate, 0)
+                    else
+                        addTrainingCandidate(candidate, "attributes")
+                    end
+                end
             end
         end
     end
@@ -1100,6 +1120,7 @@ local function scanTrainingAreas()
     -- Last fallback: explicit training/equipment names or stat-zone names.
     for _, object in ipairs(descendants) do
         if (object:IsA("Model") or object:IsA("BasePart"))
+            and not isTrainingFolderName(object.Name)
             and isTrainingObjectName(object.Name) then
             addTrainingCandidate(object, "name")
         end

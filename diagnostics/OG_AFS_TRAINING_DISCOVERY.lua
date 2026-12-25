@@ -145,7 +145,9 @@ local function getInteractionSummary(instance)
     local descendants = {}
     pcall(function() descendants = instance:GetDescendants() end)
 
+    local scanned = 0
     for _, child in ipairs(descendants) do
+        scanned += 1
         if child:IsA("ProximityPrompt") then
             table.insert(out, string.format(
                 "Prompt{%s | %s | Enabled=%s | Hold=%.2f | Dist=%.1f}",
@@ -161,7 +163,7 @@ local function getInteractionSummary(instance)
                 child.MaxActivationDistance
             ))
         end
-        if #out >= 8 then break end
+        if #out >= 8 or scanned >= 500 then break end
     end
 
     if #out == 0 then return "none found" end
@@ -187,7 +189,7 @@ local function scanMapRoot(root, label, generation)
     local interactableCount = 0
     local matchedTotal = 0
 
-    for _, object in ipairs(descendants) do
+    for index, object in ipairs(descendants) do
         if generation ~= scanGeneration then return end
 
         local isContainer = object:IsA("Folder") or object:IsA("Model") or object:IsA("BasePart")
@@ -247,7 +249,7 @@ local function scanMapRoot(root, label, generation)
             end
         end
 
-        if #descendants > 0 and (#descendants % 1500 == 0) then
+        if index % 1500 == 0 then
             task.wait()
         end
     end
@@ -275,7 +277,7 @@ local function scanPlayerGui(generation)
 
     local matches = 0
     local descendants = playerGui:GetDescendants()
-    for _, object in ipairs(descendants) do
+    for index, object in ipairs(descendants) do
         if generation ~= scanGeneration then return end
         if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
             local text = ""
@@ -297,6 +299,9 @@ local function scanPlayerGui(generation)
                 end
             end
         end
+        if index % 1500 == 0 then
+            task.wait()
+        end
     end
 
     push("PLAYERGUI SUMMARY | descendants=" .. tostring(#descendants)
@@ -307,7 +312,7 @@ local function scanReplicatedStorage(generation)
     push("----- REPLICATEDSTORAGE TRAINING / STAT REFERENCES -----")
     local descendants = ReplicatedStorage:GetDescendants()
     local matches = 0
-    for _, object in ipairs(descendants) do
+    for index, object in ipairs(descendants) do
         if generation ~= scanGeneration then return end
         local matched, term = hasSearchTerm(object.Name)
         if matched then
@@ -317,7 +322,7 @@ local function scanReplicatedStorage(generation)
                     .. " | term=" .. tostring(term))
             end
         end
-        if #descendants > 0 and (#descendants % 2000 == 0) then task.wait() end
+        if index % 2000 == 0 then task.wait() end
     end
     push("REPLICATEDSTORAGE SUMMARY | descendants=" .. tostring(#descendants)
         .. " | matching names=" .. tostring(matches))

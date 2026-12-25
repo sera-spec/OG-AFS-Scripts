@@ -17,9 +17,9 @@ if type(loadstring) ~= "function" then
     return
 end
 
-local compileOK, compiled = pcall(loadstring, source)
+local compileOK, compiled, compileError = pcall(loadstring, source)
 if not compileOK or type(compiled) ~= "function" then
-    warn("[CHIKARA V11 LOADER] Compilation failed: " .. tostring(compiled))
+    warn("[CHIKARA V11 LOADER] Compilation failed: " .. tostring(compileError or compiled))
     return
 end
 

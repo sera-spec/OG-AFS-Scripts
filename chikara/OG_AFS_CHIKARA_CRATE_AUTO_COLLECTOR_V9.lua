@@ -1,5 +1,5 @@
--- OG AFS CHIKARA CRATE AUTO COLLECTOR V10
--- V10 restores the original panel's direct HRP teleport path and verifies arrival.
+-- OG AFS CHIKARA CRATE AUTO COLLECTOR V9
+-- V9 replaces the failed guessed-name training scan with the original panel's verified MouseIgnore pad lookup.
 -- V7 features remain: crates, multi-key Auto Skill, fruit scanner, entity list/teleporter.
 -- Quick Spin only accelerates matching client-side tweens/animation tracks. It does not
 -- change server roll requests, champion odds/results, currency, or server cooldowns.
@@ -949,8 +949,7 @@ local function renderTrainingList()
             button.Parent = trainingScrollFrame
             Instance.new("UICorner", button).CornerRadius = UDim.new(0, 4)
 
-            button.Activated:Connect(function()
-                log("TRAIN ROW CLICKED: " .. tostring(candidate.stat) .. " / " .. tostring(candidate.area))
+            button.MouseButton1Click:Connect(function()
                 teleportToTrainingArea(candidate)
             end)
             table.insert(trainingListButtons, button)
@@ -983,99 +982,37 @@ local function renderTrainingList()
 end
 
 local function teleportToTrainingArea(candidate)
-    local character = LocalPlayer.Character
-    if not character then
-        log("TRAIN TP FAILED: LocalPlayer.Character is missing.")
-        return false
-    end
-
-    -- Match the original OG AFS panel: use the character's actual HumanoidRootPart
-    -- without requiring a living Humanoid lookup to succeed first.
-    local characterRoot = character:FindFirstChild("HumanoidRootPart")
-    if not characterRoot then
-        local waited, result = pcall(function()
-            return character:WaitForChild("HumanoidRootPart", 3)
-        end)
-        if waited then characterRoot = result end
-    end
-
-    if not characterRoot or not characterRoot:IsA("BasePart") then
-        log("TRAIN TP FAILED: HumanoidRootPart was not found.")
-        return false
-    end
-
+    local characterRoot = getRoot()
     local pad = candidate and candidate.pad
-    if not pad or not pad:IsA("BasePart") or not pad:IsDescendantOf(Workspace) then
-        log("TRAIN TP FAILED: selected pad is no longer in Workspace. Press SCAN.")
+    if not characterRoot then
+        log("Training TP failed: character root is unavailable.")
+        return false
+    end
+    if not pad or not pad.Parent then
+        log("Training TP failed: pad is no longer streamed in. Press SCAN.")
         return false
     end
 
-    -- Place the character above the pad's top surface, not inside a thick pad.
-    local verticalOffset = math.max(CONFIG.TrainingTeleportHeight, (pad.Size.Y * 0.5) + 3)
-    local targetPosition = pad.Position + Vector3.new(0, verticalOffset, 0)
-    local targetCFrame = CFrame.new(targetPosition)
-    local lastError = nil
-    local arrived = false
-    local measuredDistance = math.huge
-
-    -- Original panel's proven method was HRP.Anchored = false followed by HRP.CFrame.
-    -- Retry briefly and use Model:PivotTo as a fallback if another local controller
-    -- immediately overwrites the root position.
-    for attempt = 1, 3 do
-        local ok, err = pcall(function()
-            characterRoot.Anchored = false
-            characterRoot.AssemblyLinearVelocity = Vector3.zero
-            characterRoot.AssemblyAngularVelocity = Vector3.zero
-            characterRoot.CFrame = targetCFrame
-
-            if character.Parent and character:IsA("Model") then
-                character:PivotTo(targetCFrame)
-                characterRoot.CFrame = targetCFrame
-            end
-        end)
-
-        if not ok then
-            lastError = err
-            break
-        end
-
-        task.wait(0.12)
-        if not characterRoot.Parent then
-            log("TRAIN TP FAILED: character root disappeared during teleport.")
-            return false
-        end
-
-        measuredDistance = (characterRoot.Position - targetPosition).Magnitude
-        if measuredDistance <= 8 then
-            arrived = true
-            break
-        end
-    end
-
-    if not arrived then
-        if lastError then
-            log("TRAIN TP FAILED: " .. tostring(lastError))
-        else
-            log(string.format(
-                "TRAIN TP BLOCKED/RESET: target error %.1f studs after 3 attempts. Current=(%.1f, %.1f, %.1f) Target=(%.1f, %.1f, %.1f)",
-                measuredDistance,
-                characterRoot.Position.X, characterRoot.Position.Y, characterRoot.Position.Z,
-                targetPosition.X, targetPosition.Y, targetPosition.Z
-            ))
-        end
+    local targetPosition = pad.Position + Vector3.new(0, CONFIG.TrainingTeleportHeight, 0)
+    local ok, err = pcall(function()
+        characterRoot.AssemblyLinearVelocity = Vector3.zero
+        characterRoot.AssemblyAngularVelocity = Vector3.zero
+        characterRoot.CFrame = CFrame.new(targetPosition)
+    end)
+    if not ok then
+        log("Training TP failed: " .. tostring(err))
         return false
     end
 
     log(string.format(
-        "TRAIN TP SUCCESS: %s / %s | req=%s | x%s | arrived within %.1f studs | target=(%.1f, %.1f, %.1f)",
+        "TRAIN TP: %s / %s | req=%s | x%s | position=(%.1f, %.1f, %.1f)",
         tostring(candidate.stat),
         tostring(candidate.area),
         formatTrainingValue(candidate.requirement),
         formatTrainingValue(candidate.multiplier),
-        measuredDistance,
-        targetPosition.X,
-        targetPosition.Y,
-        targetPosition.Z
+        pad.Position.X,
+        pad.Position.Y,
+        pad.Position.Z
     ))
     return true
 end

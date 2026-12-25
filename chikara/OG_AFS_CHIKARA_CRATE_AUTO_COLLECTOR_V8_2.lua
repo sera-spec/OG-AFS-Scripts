@@ -855,10 +855,22 @@ local TRAINING_NAME_MARKERS = {
     "punchingbag",
     "punchingdummy",
     "meditationplatform",
+    "meditationpad",
+    "meditation",
     "sparringring",
     "weightstation",
     "trainingpad",
     "trainingdummy",
+    "benchpress",
+}
+
+local TRAINING_EXACT_NAMES = {
+    dummy = true,
+    boulder = true,
+    gym = true,
+    weights = true,
+    weight = true,
+    bench = true,
 }
 
 local TRAINING_STATS = {
@@ -886,6 +898,7 @@ end
 local function isTrainingObjectName(name)
     local normalized = normalizeTrainingName(name)
     if normalized == "" then return false end
+    if TRAINING_EXACT_NAMES[normalized] then return true end
 
     for _, marker in ipairs(TRAINING_NAME_MARKERS) do
         if normalized:find(marker, 1, true) then
@@ -1040,7 +1053,7 @@ local function scanTrainingAreas()
     -- Dedicated area folders provide the highest-confidence destinations.
     local descendants = Workspace:GetDescendants()
     for _, object in ipairs(descendants) do
-        if object:IsA("Folder") and isTrainingFolderName(object.Name) then
+        if (object:IsA("Folder") or object:IsA("Model")) and isTrainingFolderName(object.Name) then
             addFromContainer(object, 0)
         end
     end
@@ -2010,7 +2023,7 @@ end)
 
 trainingScrollFrame = Instance.new("ScrollingFrame")
 trainingScrollFrame.Name = "TrainingAreaList"
-trainingScrollFrame.Size = UDim2.new(1, -16, 1, -103)
+trainingScrollFrame.Size = UDim2.new(1, -16, 1, -130)
 trainingScrollFrame.Position = UDim2.fromOffset(8, 66)
 trainingScrollFrame.BackgroundColor3 = Color3.fromRGB(15, 17, 22)
 trainingScrollFrame.BorderSizePixel = 0

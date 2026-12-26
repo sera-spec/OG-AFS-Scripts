@@ -497,7 +497,7 @@ listTitle.Font = Enum.Font.GothamBold
 
 playerList = Instance.new("ScrollingFrame")
 playerList.Name = "PlayerList"
-playerList.Size = UDim2.new(1, -20, 0, compact and 190 or 215)
+playerList.Size = UDim2.new(1, -20, 0, compact and 160 or 185)
 playerList.Position = UDim2.fromOffset(10, 202)
 playerList.BackgroundColor3 = Color3.fromRGB(14, 18, 24)
 playerList.BorderSizePixel = 0
@@ -513,8 +513,8 @@ listLayout.Parent = playerList
 
 local note = makeLabel(
     "Select a player to teleport now. AUTO TP repeats after your character respawns. Your target must remain in this server.",
-    compact and 398 or 425,
-    28,
+    compact and 370 or 393,
+    22,
     8
 )
 note.TextColor3 = Color3.fromRGB(135, 150, 168)

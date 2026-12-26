@@ -438,8 +438,30 @@ end)
 
 local camera = Workspace.CurrentCamera
 if camera and camera.ViewportSize.X < 600 then
-    Main.Size = UDim2.new(0.94, 0, 0.68, 0)
-    Main.Position = UDim2.new(0.03, 0, 0.16, 0)
+    -- Compact mobile layout: narrower panel, shorter header/buttons, more room for output.
+    Main.Size = UDim2.new(0.94, 0, 0.48, 0)
+    Main.Position = UDim2.new(0.03, 0, 0.25, 0)
+    Top.Size = UDim2.new(1, 0, 0, 30)
+    Title.TextSize = 10
+    Title.Position = UDim2.fromOffset(8, 0)
+
+    local mobileButtons = {
+        {ScanButton, 6, 49},
+        {CopyButton, 59, 68},
+        {WatchButton, 131, 70},
+        {ClearButton, 205, 45},
+        {CloseButton, 254, 26},
+    }
+    for _, item in ipairs(mobileButtons) do
+        local button, x, width = item[1], item[2], item[3]
+        button.Position = UDim2.fromOffset(x, 35)
+        button.Size = UDim2.fromOffset(width, 24)
+        button.TextSize = 9
+    end
+
+    Output.Position = UDim2.fromOffset(7, 65)
+    Output.Size = UDim2.new(1, -14, 1, -72)
+    Output.TextSize = 9
 end
 
 emit("Ready. Scan in lobby first, then enter Beast King and scan again.")

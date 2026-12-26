@@ -438,9 +438,14 @@ end)
 
 local camera = Workspace.CurrentCamera
 if camera and camera.ViewportSize.X < 600 then
-    -- Compact mobile layout: narrower panel, shorter header/buttons, more room for output.
+    -- Keep the compact mobile layout and scale the entire panel and its controls to half size.
+    Main.AnchorPoint = Vector2.new(0.5, 0.5)
     Main.Size = UDim2.new(0.94, 0, 0.48, 0)
-    Main.Position = UDim2.new(0.03, 0, 0.25, 0)
+    Main.Position = UDim2.new(0.5, 0, 0.5, 0)
+
+    local MobileScale = Instance.new("UIScale")
+    MobileScale.Scale = 0.5
+    MobileScale.Parent = Main
     Top.Size = UDim2.new(1, 0, 0, 30)
     Title.TextSize = 10
     Title.Position = UDim2.fromOffset(8, 0)

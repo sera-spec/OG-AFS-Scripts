@@ -18,6 +18,7 @@ local KEYWORDS = {
 local HITBOX_WORDS = {"hitbox", "hit_box", "hurtbox", "hurt_box", "collision", "rootpart", "primarypart"}
 local MAX_REPORT_LINES = 900
 local report = {}
+local lastRefreshCount = 0
 local watching = false
 local watchConnections = {}
 local scanned = {}
@@ -178,9 +179,12 @@ local function refreshOutput()
     Output.CursorPosition = -1
 end
 
-local function emit(line)
+local function emit(line, forceRefresh)
     addLine(line)
-    refreshOutput()
+    if forceRefresh or (#report - lastRefreshCount >= 12) then
+        refreshOutput()
+        lastRefreshCount = #report
+    end
 end
 
 local function inspectModel(model)
@@ -315,6 +319,7 @@ end
 
 local function runScan()
     table.clear(report)
+    lastRefreshCount = 0
     table.clear(scanned)
     emit("OG AFS BEAST KING DIAGNOSTIC")
     emit("Player=" .. LocalPlayer.Name .. " UserId=" .. tostring(LocalPlayer.UserId))
@@ -327,6 +332,7 @@ local function runScan()
     emit("")
     emit("========== END SCAN ==========")
     emit("Run another scan after entering the boss fight. Compare lobby and fight reports.")
+    emit("", true)
 end
 
 local function copyReport()
@@ -351,7 +357,7 @@ local function copyReport()
         end)
     end
     if copied then
-        emit("[COPY] Report copied to clipboard.")
+        emit("[COPY] Report copied to clipboard.", true)
     else
         emit("[COPY] Clipboard API unavailable. Select the output text and copy it manually.")
     end
@@ -393,6 +399,7 @@ CopyButton.MouseButton1Click:Connect(copyReport)
 WatchButton.MouseButton1Click:Connect(toggleWatch)
 ClearButton.MouseButton1Click:Connect(function()
     table.clear(report)
+    lastRefreshCount = 0
     refreshOutput()
 end)
 CloseButton.MouseButton1Click:Connect(function()

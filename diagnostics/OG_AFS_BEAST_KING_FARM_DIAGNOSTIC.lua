@@ -444,35 +444,39 @@ local isMobile = UserInputService.TouchEnabled
     and (not UserInputService.KeyboardEnabled or math.min(viewport.X, viewport.Y) < 600)
 
 if isMobile then
-    -- Keep the compact mobile layout and scale the entire panel and its controls to half size.
+    -- Scale the original layout proportionally so it stays readable and fits a phone.
     Main.AnchorPoint = Vector2.new(0.5, 0.5)
-    Main.Size = UDim2.new(0.94, 0, 0.48, 0)
+    Main.Size = UDim2.fromOffset(440, 455)
     Main.Position = UDim2.new(0.5, 0, 0.5, 0)
 
     local MobileScale = Instance.new("UIScale")
-    MobileScale.Scale = 0.5
+    local widthScale = (viewport.X * 0.92) / 440
+    local heightScale = (viewport.Y * 0.62) / 455
+    MobileScale.Scale = math.clamp(math.min(widthScale, heightScale), 0.48, 0.68)
     MobileScale.Parent = Main
-    Top.Size = UDim2.new(1, 0, 0, 30)
-    Title.TextSize = 10
-    Title.Position = UDim2.fromOffset(8, 0)
 
+    Top.Size = UDim2.new(1, 0, 0, 34)
+    Title.TextSize = 11
+    Title.Position = UDim2.fromOffset(9, 0)
+
+    -- Two compact button rows prevent crowding on narrow screens.
     local mobileButtons = {
-        {ScanButton, 6, 49},
-        {CopyButton, 59, 68},
-        {WatchButton, 131, 70},
-        {ClearButton, 205, 45},
-        {CloseButton, 254, 26},
+        {ScanButton, 8, 78, 43},
+        {CopyButton, 92, 104, 43},
+        {WatchButton, 202, 104, 43},
+        {ClearButton, 312, 54, 43},
+        {CloseButton, 372, 58, 43},
     }
     for _, item in ipairs(mobileButtons) do
-        local button, x, width = item[1], item[2], item[3]
-        button.Position = UDim2.fromOffset(x, 35)
-        button.Size = UDim2.fromOffset(width, 24)
-        button.TextSize = 9
+        local button, x, width, y = item[1], item[2], item[3], item[4]
+        button.Position = UDim2.fromOffset(x, y)
+        button.Size = UDim2.fromOffset(width, 27)
+        button.TextSize = 10
     end
 
-    Output.Position = UDim2.fromOffset(7, 65)
-    Output.Size = UDim2.new(1, -14, 1, -72)
-    Output.TextSize = 9
+    Output.Position = UDim2.fromOffset(8, 78)
+    Output.Size = UDim2.new(1, -16, 1, -86)
+    Output.TextSize = 10
 end
 
 emit("Ready. Scan in lobby first, then enter Beast King and scan again.")

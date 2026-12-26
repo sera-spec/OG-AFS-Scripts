@@ -1,0 +1,1 @@
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sera-spec/OG-AFS-Scripts/main/utilities/OG_AFS_RESPAWN_PLAYER_TELEPORTER_V3.lua"))()

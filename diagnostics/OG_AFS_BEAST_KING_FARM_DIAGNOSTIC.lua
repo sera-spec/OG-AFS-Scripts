@@ -437,7 +437,13 @@ UserInputService.InputChanged:Connect(function(input)
 end)
 
 local camera = Workspace.CurrentCamera
-if camera and camera.ViewportSize.X < 600 then
+local viewport = camera and camera.ViewportSize or Vector2.new(0, 0)
+-- Detect phones/tablets by touch capability and the shorter screen dimension.
+-- Checking only ViewportSize.X misses phones held in landscape orientation.
+local isMobile = UserInputService.TouchEnabled
+    and (not UserInputService.KeyboardEnabled or math.min(viewport.X, viewport.Y) < 600)
+
+if isMobile then
     -- Keep the compact mobile layout and scale the entire panel and its controls to half size.
     Main.AnchorPoint = Vector2.new(0.5, 0.5)
     Main.Size = UDim2.new(0.94, 0, 0.48, 0)
